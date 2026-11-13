@@ -1,8 +1,9 @@
+import { search, type SearchParams } from '@/lib/search1api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { askStream, runSearch, type AskEvent, type LaneEvent } from '@/lib/pipeline';
 import { answerIntent, fakeDecide, stubSearch1Api, untilAborted, type SearchCall } from './support/fakes';
 
-const S1 = { apiKey: 's1' };
+const S1 = (params: SearchParams, signal: AbortSignal) => search({ apiKey: 's1' }, params, signal);
 
 function rows(call: SearchCall) {
   return [
@@ -34,7 +35,7 @@ describe('the 30 s search budget', () => {
   it('gives the intent judgment the whole budget as its timeout', async () => {
     stubSearch1Api(rows);
     const judge = fakeDecide();
-    await runSearch({ search1api: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
+    await runSearch({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
     expect(judge.intentCalls()[0]!.options.timeoutMs).toBe(30_000);
   });
 
@@ -46,7 +47,7 @@ describe('the 30 s search budget', () => {
         return answerIntent(spec);
       },
     });
-    const run = runSearch({ search1api: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
+    const run = runSearch({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
     await vi.advanceTimersByTimeAsync(5_000);
     const out = await run;
     expect(judge.relevanceCalls().map((c) => c.options.timeoutMs)).toEqual([25_000, 25_000]);
@@ -58,7 +59,7 @@ describe('the 30 s search budget', () => {
     // Ignores both its signal and its timeout: the pipeline still stops at 30 s.
     const judge = fakeDecide({ relevance: () => new Promise<number>(() => undefined) });
     const { events, finished } = consume(
-      askStream({ search1api: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' })
+      askStream({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' })
     );
     await vi.advanceTimersByTimeAsync(29_999);
     expect(events.map((e) => e.type)).toEqual(['intent', 'found']);
@@ -86,7 +87,7 @@ describe('the 30 s search budget', () => {
   it('ends with an error when reading the request outlives the budget', async () => {
     const calls = stubSearch1Api(rows);
     const judge = fakeDecide({ intent: () => new Promise(() => undefined) });
-    const { events, finished } = consume(askStream({ search1api: S1, decide: judge.decide }, { request: 'Bun news' }));
+    const { events, finished } = consume(askStream({ search: S1, decide: judge.decide }, { request: 'Bun news' }));
     await vi.advanceTimersByTimeAsync(30_000);
     await finished;
     expect(events).toEqual([
@@ -106,7 +107,7 @@ describe('the 30 s search budget', () => {
     });
     stubSearch1Api((call, init) => (call.body.search_service === 'duckduckgo' ? untilAborted<Response>(init?.signal ?? undefined) : rows(call)));
     const { events, finished } = consume(
-      askStream({ search1api: S1, decide: fakeDecide().decide }, { request: 'Bun', sources: ['google', 'duckduckgo'], window: 'any' })
+      askStream({ search: S1, decide: fakeDecide().decide }, { request: 'Bun', sources: ['google', 'duckduckgo'], window: 'any' })
     );
     await vi.advanceTimersByTimeAsync(0);
     expect(events.map((e) => e.type)).toEqual(['intent', 'found', 'lane']);
@@ -132,7 +133,7 @@ describe('the 30 s search budget', () => {
       },
     });
     const { events, finished } = consume(
-      askStream({ search1api: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: '7d' })
+      askStream({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: '7d' })
     );
     // The engine's own 15 s deadline would end at 35 s; the budget ends first.
     await vi.advanceTimersByTimeAsync(30_000);

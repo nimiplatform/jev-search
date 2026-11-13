@@ -29,7 +29,7 @@ function RootLayout() {
   return (
     <>
       {isHome && (
-        <div className="absolute right-4 top-4 flex items-center gap-1 sm:right-6">
+        <div className="flex items-center justify-end gap-1 px-4 pt-2 sm:px-6">
           <SettingsButton />
           <ThemeToggle />
           <RepositoryLink />

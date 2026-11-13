@@ -26,11 +26,12 @@ export class SearchCommandError extends Error {
   }
 }
 
-export function createSearchCommandHandlers(host: SearchHost): Record<SearchCommandName, NimiElectronCommandHandler> {
+export function createSearchCommandHandlers(currentHost: () => SearchHost): Record<SearchCommandName, NimiElectronCommandHandler> {
   return {
     [SEARCH_COMMANDS.ask]: async ({ payload, sendEvent, event }) => {
       const command = readAskCommand(payload);
       if (!sendEvent) throw new SearchCommandError(EVENTS_UNAVAILABLE, 'The page cannot receive search events.');
+      const host = currentHost();
       const unwatch = watchPage(event?.sender, () => {
         try {
           host.cancel({ taskId: command.taskId });
@@ -51,7 +52,7 @@ export function createSearchCommandHandlers(host: SearchHost): Record<SearchComm
     [SEARCH_COMMANDS.cancel]: async ({ payload }) => {
       const record = exactFields(payload, SEARCH_COMMANDS.cancel, ['taskId']);
       try {
-        return host.cancel({ taskId: text(record, 'taskId', SEARCH_COMMANDS.cancel) });
+        return currentHost().cancel({ taskId: text(record, 'taskId', SEARCH_COMMANDS.cancel) });
       } catch (error) {
         throw labeled(error);
       }
@@ -60,7 +61,7 @@ export function createSearchCommandHandlers(host: SearchHost): Record<SearchComm
     [SEARCH_COMMANDS.searchSettingsStatus]: async ({ payload }) => {
       exactFields(payload, SEARCH_COMMANDS.searchSettingsStatus, []);
       try {
-        return await host.searchSettingsStatus();
+        return await currentHost().searchSettingsStatus();
       } catch (error) {
         throw labeled(error);
       }
@@ -70,7 +71,7 @@ export function createSearchCommandHandlers(host: SearchHost): Record<SearchComm
       const record = exactFields(payload, SEARCH_COMMANDS.setSearch1ApiKey, ['apiKey']);
       const apiKey = text(record, 'apiKey', SEARCH_COMMANDS.setSearch1ApiKey);
       try {
-        return await host.setSearch1ApiKey({ apiKey });
+        return await currentHost().setSearch1ApiKey({ apiKey });
       } catch (error) {
         throw labeled(error);
       }

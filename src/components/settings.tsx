@@ -10,7 +10,7 @@ const STATUS_TEXT: Record<KeyStatus, string> = {
   checking: 'Checking…',
   configured: 'A key is configured.',
   missing: 'No key is configured yet. Searches need one.',
-  unavailable: 'The search host is not connected.',
+  unavailable: 'Search is not ready.',
 };
 
 /**
@@ -50,7 +50,7 @@ export function SettingsButton() {
   }, [open, transport]);
 
   const save = async () => {
-    if (!transport || !draft.trim() || saving) return;
+    if (!transport?.setKey || !draft.trim() || saving) return;
     setSaving(true);
     setNotice(null);
     try {
@@ -97,7 +97,7 @@ export function SettingsButton() {
             <p aria-live="polite" className="mt-1 text-muted-foreground">
               {STATUS_TEXT[status]}
             </p>
-            <div className="mt-3 flex items-center gap-2">
+            {transport?.setKey ? <div className="mt-3 flex items-center gap-2">
               <input
                 autoComplete="off"
                 className="h-9 min-w-0 flex-1 rounded-full border border-input bg-transparent px-3 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
@@ -116,7 +116,7 @@ export function SettingsButton() {
               >
                 {saving ? 'Saving…' : 'Save'}
               </button>
-            </div>
+            </div> : <p className="mt-3 text-muted-foreground">To add or change the key, open Jev Search on your PC. Keep that App open while searching here.</p>}
             {notice && <p className="mt-2 text-muted-foreground">{notice}</p>}
             <p className="mt-3 text-xs text-muted-foreground">
               Search1API runs the engine searches. Get a key at{' '}

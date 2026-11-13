@@ -40,7 +40,7 @@ function Home() {
         Picks where to search. Ranks what comes back.
       </p>
       <div className="mt-7 w-full sm:mt-8">
-        <SearchBox autoFocus />
+        <SearchBox />
       </div>
       <ul aria-label="Example searches" className="mt-4 w-full px-4 text-[15px] sm:text-sm">
         {EXAMPLES.map((example) => (

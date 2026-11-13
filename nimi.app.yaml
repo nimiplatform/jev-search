@@ -5,6 +5,8 @@ profile: standalone
 manifest_role: submitted-input
 app_access:
   - runtime.consume
+  - integration.provide
+  - integration.consume
 capability_contract_refs:
   - text.decide
 required_standardized_feature_refs: []
@@ -18,6 +20,14 @@ local_development:
   electron:
     renderer_origin: http://127.0.0.1:1531
     host_source_directory: src-electron
+  web:
+    command: pnpm run dev:web-renderer
+    local:
+      origin: https://127.0.0.1:4480
+      redirect_uri: https://127.0.0.1:4480/
+      client_id: io.github.nimiplatform.jev-search.web.dev
+  mobile:
+    command: pnpm run dev:android
 safety_profile:
   intended_audience: general
   content_descriptors:

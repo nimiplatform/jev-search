@@ -12,6 +12,10 @@ import { SEARCH_COMMANDS, SEARCH_EVENT, type TaskEvent } from '@/lib/search-prot
 import { createShellSearchTransport, ShellTransportError, type ShellBridge } from '@/lib/shell-transport';
 import { fakeDecide, memoryKeyStore, stubSearch1Api, untilAborted, type SearchCall } from './support/fakes';
 
+function handlersFor(host: ReturnType<typeof createSearchHost>) {
+  return createSearchCommandHandlers(() => host);
+}
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -229,7 +233,7 @@ describe('page to Host through the command bridge', () => {
   it('runs a search from the page session to done', async () => {
     stubSearch1Api(rows);
     const host = createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') });
-    const ipc = inProcessIpc(createSearchCommandHandlers(host));
+    const ipc = inProcessIpc(handlersFor(host));
     const states: AskState[] = [];
     const session = createAskSession(createShellSearchTransport(ipc.bridge), (state) => states.push(state));
     session.start({ q: 'Bun', w: 'any', s: ['google'] });
@@ -244,7 +248,7 @@ describe('page to Host through the command bridge', () => {
   it('stops a running search from the page and keeps what arrived', async () => {
     stubSearch1Api((_call, init) => untilAborted<Response>(init?.signal ?? undefined));
     const host = createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') });
-    const ipc = inProcessIpc(createSearchCommandHandlers(host));
+    const ipc = inProcessIpc(handlersFor(host));
     const session = createAskSession(createShellSearchTransport(ipc.bridge), () => undefined, () => 'task-1');
     session.start({ q: 'Bun', s: ['google'] });
     await vi.waitFor(() => expect(session.state.phase).toBe('searching'));
@@ -261,7 +265,7 @@ describe('page to Host through the command bridge', () => {
   it('saves the key and reports only the status', async () => {
     const keyStore = memoryKeyStore();
     const host = createSearchHost({ decide: fakeDecide().decide, keyStore });
-    const transport = createShellSearchTransport(inProcessIpc(createSearchCommandHandlers(host)).bridge);
+    const transport = createShellSearchTransport(inProcessIpc(handlersFor(host)).bridge);
     expect(await transport.status()).toEqual({ search1apiConfigured: false });
     expect(await transport.setKey('s1-key')).toEqual({ search1apiConfigured: true });
     expect(await transport.status()).toEqual({ search1apiConfigured: true });
@@ -270,7 +274,7 @@ describe('page to Host through the command bridge', () => {
 
   it('shows a host refusal as the search error', async () => {
     const host = createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') });
-    const transport = createShellSearchTransport(inProcessIpc(createSearchCommandHandlers(host)).bridge);
+    const transport = createShellSearchTransport(inProcessIpc(handlersFor(host)).bridge);
     const session = createAskSession(transport, () => undefined, () => 'not a valid id');
     session.start({ q: 'Bun' });
     await vi.waitFor(() => expect(session.state.phase).toBe('error'));

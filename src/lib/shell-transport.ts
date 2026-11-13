@@ -41,7 +41,7 @@ export class ShellTransportError extends Error {
 export function createShellSearchTransport(
   bridge: ShellBridge,
   options: { terminalGraceMs?: number } = {}
-): SearchTransport {
+): SearchTransport & Required<Pick<SearchTransport, 'setKey'>> {
   const graceMs = options.terminalGraceMs ?? TERMINAL_EVENT_GRACE_MS;
 
   return {

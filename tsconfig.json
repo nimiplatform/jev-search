@@ -4,7 +4,8 @@
     "src/**/*.tsx",
     "host/**/*.ts",
     "test/**/*.ts",
-    "vite.config.ts"
+    "vite*.config.ts",
+    "capacitor.config.ts"
   ],
   "compilerOptions": {
     "target": "ES2022",

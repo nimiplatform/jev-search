@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NimiElectronCommandHandlerInput } from '@nimiplatform/kit/shell/electron/main';
 import type { NimiLocalAppScenarioExecuteResult } from '@nimiplatform/sdk/app';
 import { createSearchHost } from '../host/search-host';
-import { createNimiDecide, type ScenarioExecute } from '../src-electron/nimi-decide';
+import { createNimiDecide, type ScenarioExecute } from '../src/lib/nimi-decide';
 import {
   COMMAND_REJECTED,
   EVENTS_UNAVAILABLE,
@@ -24,6 +24,10 @@ import {
 import { DecisionAnswerError, inferIntent, judgeRelevance } from '@/lib/decide';
 import { SEARCH_COMMANDS, SEARCH_EVENT, type TaskEvent } from '@/lib/search-protocol';
 import { answerIntent, fakeDecide, memoryKeyStore, stubSearch1Api, untilAborted, type SearchCall } from './support/fakes';
+
+function handlersFor(host: ReturnType<typeof createSearchHost>) {
+  return createSearchCommandHandlers(() => host);
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -238,13 +242,13 @@ function sentEvents() {
 
 describe('App commands registered with Kit', () => {
   it('registers exactly the fixed command names', () => {
-    const handlers = createSearchCommandHandlers(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore() }));
+    const handlers = handlersFor(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore() }));
     expect(Object.keys(handlers).sort()).toEqual(Object.values(SEARCH_COMMANDS).sort());
   });
 
   it('streams every task event on the search event channel and resolves after the terminal one', async () => {
     stubSearch1Api(rows);
-    const handlers = createSearchCommandHandlers(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') }));
+    const handlers = handlersFor(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') }));
     const { sent, sendEvent } = sentEvents();
     const page = fakeSender();
     const result = await handlers.ask(commandInput({ taskId: 'task-1', q: 'Bun', w: 'any', s: ['google'] }, { sendEvent, sender: page.sender }));
@@ -263,7 +267,7 @@ describe('App commands registered with Kit', () => {
   ])('rejects the ask payload %j before searching', async (payload, message) => {
     const calls = stubSearch1Api(rows);
     const decide = fakeDecide();
-    const handlers = createSearchCommandHandlers(createSearchHost({ decide: decide.decide, keyStore: memoryKeyStore('k') }));
+    const handlers = handlersFor(createSearchHost({ decide: decide.decide, keyStore: memoryKeyStore('k') }));
     const { sent, sendEvent } = sentEvents();
     const failure = handlers.ask(commandInput(payload, { sendEvent }));
     await expect(failure).rejects.toMatchObject({ reasonCode: PAYLOAD_INVALID, code: 'invalid-payload' });
@@ -274,12 +278,12 @@ describe('App commands registered with Kit', () => {
   });
 
   it('refuses to start a task whose events cannot reach the page', async () => {
-    const handlers = createSearchCommandHandlers(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') }));
+    const handlers = handlersFor(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') }));
     await expect(handlers.ask(commandInput({ taskId: 'task-1', q: 'Bun' }))).rejects.toMatchObject({ reasonCode: EVENTS_UNAVAILABLE });
   });
 
   it('gives host refusals this App reason code and keeps their message', async () => {
-    const handlers = createSearchCommandHandlers(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') }));
+    const handlers = handlersFor(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') }));
     const { sendEvent } = sentEvents();
     await expect(handlers.ask(commandInput({ taskId: 'has spaces', q: 'Bun' }, { sendEvent }))).rejects.toMatchObject({
       reasonCode: COMMAND_REJECTED,
@@ -290,7 +294,7 @@ describe('App commands registered with Kit', () => {
 
   it('cancels a running task: it ends with stopped', async () => {
     stubSearch1Api((_call, init) => untilAborted<Response>(init?.signal ?? undefined));
-    const handlers = createSearchCommandHandlers(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') }));
+    const handlers = handlersFor(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') }));
     const { sent, sendEvent } = sentEvents();
     const task = handlers.ask(commandInput({ taskId: 'task-1', q: 'Bun', s: ['google'] }, { sendEvent }));
     await vi.waitFor(() => expect(sent.map((entry) => entry.event.type)).toEqual(['intent']));
@@ -306,7 +310,7 @@ describe('App commands registered with Kit', () => {
     ['did-start-navigation', [{ isMainFrame: true, isSameDocument: false, url: 'http://127.0.0.1:1531/' }]],
   ])('stops a task when its page is replaced (%s)', async (name, args) => {
     stubSearch1Api((_call, init) => untilAborted<Response>(init?.signal ?? undefined));
-    const handlers = createSearchCommandHandlers(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') }));
+    const handlers = handlersFor(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') }));
     const { sent, sendEvent } = sentEvents();
     const page = fakeSender();
     const task = handlers.ask(commandInput({ taskId: 'task-1', q: 'Bun', s: ['google'] }, { sendEvent, sender: page.sender }));
@@ -320,14 +324,14 @@ describe('App commands registered with Kit', () => {
   });
 
   it('reports settings with an empty payload only', async () => {
-    const handlers = createSearchCommandHandlers(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore() }));
+    const handlers = handlersFor(createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore() }));
     expect(await handlers.searchSettingsStatus(commandInput({}))).toEqual({ search1apiConfigured: false });
     await expect(handlers.searchSettingsStatus(commandInput({ apiKey: 'x' }))).rejects.toMatchObject({ reasonCode: PAYLOAD_INVALID });
   });
 
   it('saves the key through the host and answers only whether one is configured', async () => {
     const keyStore = memoryKeyStore();
-    const handlers = createSearchCommandHandlers(createSearchHost({ decide: fakeDecide().decide, keyStore }));
+    const handlers = handlersFor(createSearchHost({ decide: fakeDecide().decide, keyStore }));
     const key = 's1-live-secret-key';
     expect(await handlers.setSearch1ApiKey(commandInput({ apiKey: key }))).toEqual({ search1apiConfigured: true });
     expect(keyStore.set).toHaveBeenCalledWith(key);
@@ -341,7 +345,7 @@ describe('App commands registered with Kit', () => {
   });
 
   it('passes key custody failures through with their own reason code', async () => {
-    const handlers = createSearchCommandHandlers(
+    const handlers = handlersFor(
       createSearchHost({
         decide: fakeDecide().decide,
         keyStore: createSearch1ApiKeyStore({ storage: fakeStorage(), encryption: fakeEncryption(false) }),

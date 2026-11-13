@@ -5,7 +5,7 @@ import { describeFailure, failureKind, shortMessage } from './failure';
 import { freshnessScore, isPublicationStale, resolvePublication, stripAgePrefix } from './freshness';
 import { mergeItems } from './merge';
 import type { RankedItem } from './rank';
-import { search, Search1ApiNotConfiguredError, type RawResult, type Search1ApiConfig, type SearchParams } from './search1api';
+import { Search1ApiNotConfiguredError, type RawResult, type SearchParams } from './search1api';
 import {
   DEFAULT_SOURCE_IDS,
   SOURCE_IDS,
@@ -107,7 +107,7 @@ export const JUDGMENTS_PER_LANE = 4;
 
 export interface PipelineDeps {
   /** Absent when no Search1API key is configured; every lane then fails with that reason. */
-  search1api?: Search1ApiConfig;
+  search?: (params: SearchParams, signal: AbortSignal) => Promise<RawResult[]>;
   /** Runs one typed decision (the Nimi text.decide capability). */
   decide: DecideFn;
   /** Engine responses are cached by query, engine and window. */
@@ -240,9 +240,9 @@ export async function* askStream(
     const candidates = buildCandidates(request);
 
     const searchEngine = (params: SearchParams) => {
-      const config = deps.search1api;
-      if (!config) return Promise.reject(new Search1ApiNotConfiguredError());
-      return cachedSearch(deps.cache, params, () => search(config, params, bounded));
+      const execute = deps.search;
+      if (!execute) return Promise.reject(new Search1ApiNotConfiguredError());
+      return cachedSearch(deps.cache, params, () => execute(params, bounded));
     };
 
     // 0. Speculate: Google with the words as typed, fired alongside the intent
@@ -253,7 +253,7 @@ export async function* askStream(
     //    a failed speculation is not sent again.
     const speculative: SearchParams = { query: candidates[0]!, service: 'google', maxResults: RESULTS_PER_LANE };
     const speculativePromise =
-      !deps.search1api ||
+      !deps.search ||
       (input.sources && !input.sources.includes('google')) ||
       (input.window !== undefined && input.window !== 'any')
         ? null

@@ -16,7 +16,7 @@ import type {
   NimiLocalAppScenarioExecuteSpec,
   NimiLocalAppTextDecisionAnswer,
 } from '@nimiplatform/sdk/app';
-import { DecisionAnswerError, type DecideFn, type DecisionAnswer, type DecisionResult } from '../src/lib/decide';
+import { DecisionAnswerError, type DecideFn, type DecisionAnswer, type DecisionResult } from './decide';
 
 /** `bridge.services.ai.scenario.execute` of the Kit Electron App bridge. */
 export type ScenarioExecute = (

@@ -15,6 +15,10 @@ function themeBeforePaint(): Plugin {
 export default defineConfig({
   // The packaged Host loads dist/index.html from a file URL, so asset URLs stay relative.
   base: './',
+  cacheDir: '.nimi/local/vite-desktop',
+  // Generated references include tsconfig.json, which Vite treats as a full
+  // reload. Candidate builds and Android output must not reset a live session.
+  server: { watch: { ignored: ['**/.nimi/local/**', '**/dist-web/**', '**/dist-mobile/**', '**/android/**'] } },
   plugins: [
     // Generates src/routeTree.gen.ts from src/routes (see tsr.config.json).
     tanstackRouter({ target: 'react' }),

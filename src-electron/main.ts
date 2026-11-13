@@ -3,10 +3,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { app, BrowserWindow, ipcMain, Menu, protocol, safeStorage, session, shell, webContents } from 'electron';
 import { configureNimiElectronAppHostProfile } from '@nimiplatform/kit/shell/electron/host-profile';
 // App modules are bundled into this file and have no load-time side effects.
-import { createSearchHost } from '../host/search-host';
-import { createNimiDecide } from './nimi-decide';
+import { createSearchHost, type SearchHost } from '../host/search-host';
+import { createNimiDecide } from '../src/lib/nimi-decide';
 import { createSearchCommandHandlers } from './search-commands';
 import { createSearch1ApiKeyStore, type KeyEncryption } from './search1api-key-store';
+import { startSearchProvider } from './search-provider';
 
 declare const __NIMI_ELECTRON_PRODUCTION__: boolean;
 
@@ -51,28 +52,37 @@ registerNimiElectronAppAssetProtocolScheme(protocol);
 
 void app.whenReady().then(async () => {
   if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(nativeAppIconPath);
-  // Services of the bridge registered below: decisions and storage run over
-  // the protected session Kit holds for this Host.
-  const searchHost = createSearchHost({
-    decide: createNimiDecide((spec, options) => bridge.services.ai.scenario.execute(spec, options)),
-    keyStore: createSearch1ApiKeyStore({
-      storage: {
-        readJson: (relativePath) => bridge.services.storage.readJson(relativePath),
-        writeJson: (relativePath, value) => bridge.services.storage.writeJson(relativePath, value),
-      },
-      encryption: osKeyEncryption(),
-    }),
-  });
-  const bridge = registerNimiElectronAppBridge({
+  let searchHost: SearchHost | null = null;
+  let provider: ReturnType<typeof startSearchProvider> | null = null;
+  const retire = () => {
+    provider?.stop();
+    provider = null;
+    searchHost?.cancelAll();
+    searchHost = null;
+  };
+  registerNimiElectronAppBridge({
     appId: APP_ID,
     allowedRendererUrls,
     assetMediaPlatform: { protocol, webRequest: session.defaultSession.webRequest, webContents },
     ipcMain,
-    appCommandHandlers: createSearchCommandHandlers(searchHost),
-    // The page's session is gone: stop every search so none reports into the next one.
-    onSessionInvalidated: () => {
-      searchHost.cancelAll();
+    appCommandHandlers: createSearchCommandHandlers(() => {
+      if (!searchHost) throw Object.assign(new Error('Reconnect Jev Search in Nimi before starting a search.'), { reasonCode: 'SEARCH_SESSION_UNAVAILABLE' });
+      return searchHost;
+    }),
+    onSessionReady: (services) => {
+      retire();
+      // Capture this exact account scope, including its private cache. Old
+      // tasks must never read credentials or execute AI in a later scope.
+      const keyStore = createSearch1ApiKeyStore({ storage: services.storage, encryption: osKeyEncryption() });
+      searchHost = createSearchHost({
+        decide: createNimiDecide((spec, options) => services.ai.scenario.execute(spec, options)),
+        keyStore,
+      });
+      provider = startSearchProvider(services.integration, keyStore, (code) => {
+        process.stderr.write(`[jev-search-provider] ${code}\n`);
+      });
     },
+    onSessionInvalidated: retire,
   });
   await createMainWindow();
   app.on('activate', () => {

@@ -1,10 +1,11 @@
+import { search, type SearchParams } from '@/lib/search1api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { memoryCache } from '@/lib/cache';
 import { askStream, runSearch, SearchFailedError, type AskEvent, type LaneEvent } from '@/lib/pipeline';
 import { compareItems } from '@/lib/rank';
 import { fakeDecide, relevanceResult, stubSearch1Api, type SearchCall } from './support/fakes';
 
-const S1 = { apiKey: 's1' };
+const S1 = (params: SearchParams, signal: AbortSignal) => search({ apiKey: 's1' }, params, signal);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -38,7 +39,7 @@ describe('runSearch', () => {
     const judge = fakeDecide();
     const calls = stubSearch1Api(() => [{ title: 'Bun discussion', link: 'https://reddit.com/r/bun/1', snippet: 'Bun runtime' }]);
     const out = await runSearch(
-      { search1api: S1, decide: judge.decide, now: () => new Date('2026-09-18T18:30:00Z') },
+      { search: S1, decide: judge.decide, now: () => new Date('2026-09-18T18:30:00Z') },
       { request: 'Bun', sources: ['reddit', 'reddit', 'reddit'], window: 'any' }
     );
 
@@ -62,7 +63,7 @@ describe('runSearch', () => {
       { title: 'Unknown', link: 'https://a.com/unknown', snippet: 'plain', published_date: null },
     ]);
     const out = await runSearch(
-      { search1api: S1, decide: fakeDecide().decide, now: () => new Date('2026-09-18T18:30:00Z') },
+      { search: S1, decide: fakeDecide().decide, now: () => new Date('2026-09-18T18:30:00Z') },
       { request: 'Bun', sources: ['google'], window: '24h' }
     );
     expect(out.lanes[0]!.stale).toBe(1);
@@ -80,7 +81,7 @@ describe('runSearch', () => {
       { title: 'Recent', link: 'https://a.com', snippet: '1 hour ago ... text', published_date: '2026-09-18T17:00:00Z' },
     ]);
     let now = new Date('2026-09-18T18:00:00Z');
-    const deps = { search1api: S1, decide: fakeDecide().decide, cache: memoryCache(), now: () => now };
+    const deps = { search: S1, decide: fakeDecide().decide, cache: memoryCache(), now: () => now };
     const input = { request: 'Bun', sources: ['google' as const], window: 'any' as const };
     expect((await runSearch(deps, input)).items[0]!.ageHours).toBe(1);
     now = new Date('2026-09-18T18:30:00Z');
@@ -100,7 +101,7 @@ describe('runSearch', () => {
       relevance: onTopicUnlessHair,
     });
     const out = await runSearch(
-      { search1api: S1, decide: judge.decide, now: () => new Date('2026-09-17T00:00:00Z') },
+      { search: S1, decide: judge.decide, now: () => new Date('2026-09-17T00:00:00Z') },
       { request: 'what are people saying about Bun 1.3 this week' }
     );
 
@@ -138,7 +139,7 @@ describe('runSearch', () => {
   it('respects explicit window and sources', async () => {
     const calls = stubSearch1Api(bunRows);
     const out = await runSearch(
-      { search1api: S1, decide: fakeDecide().decide },
+      { search: S1, decide: fakeDecide().decide },
       { request: 'Bun 1.3', window: '24h', sources: ['google', 'duckduckgo', 'github'] }
     );
     expect(out.window).toBe('24h');
@@ -155,7 +156,7 @@ describe('runSearch', () => {
   it('searches Hacker News through Google site and the native news endpoint only', async () => {
     const calls = stubSearch1Api(() => [{ title: 'SQLite discussion', link: 'https://news.ycombinator.com/item?id=1', snippet: 'SQLite' }]);
     const out = await runSearch(
-      { search1api: S1, decide: fakeDecide().decide },
+      { search: S1, decide: fakeDecide().decide },
       { request: 'SQLite', sources: ['hackernews'], window: '30d' }
     );
     expect(calls).toHaveLength(2);
@@ -171,7 +172,7 @@ describe('runSearch', () => {
 
   it('uses the vertical engine for vertical sources', async () => {
     const calls = stubSearch1Api(bunRows);
-    await runSearch({ search1api: S1, decide: fakeDecide().decide }, { request: 'LLM agents', sources: ['arxiv'] });
+    await runSearch({ search: S1, decide: fakeDecide().decide }, { request: 'LLM agents', sources: ['arxiv'] });
     const arxiv = calls.filter((c) => c.body.search_service === 'arxiv');
     expect(arxiv[0]!.body).toMatchObject({ search_service: 'arxiv', include_sites: [], exclude_sites: [] });
   });
@@ -179,7 +180,7 @@ describe('runSearch', () => {
   it('sends no time filter for Any time, and never to engines that reject it', async () => {
     let calls = stubSearch1Api(bunRows);
     const out = await runSearch(
-      { search1api: S1, decide: fakeDecide().decide },
+      { search: S1, decide: fakeDecide().decide },
       { request: 'Oppenheimer', window: 'any', sources: ['google', 'imdb'] }
     );
     expect(calls.every((c) => !('time_range' in c.body))).toBe(true);
@@ -190,7 +191,7 @@ describe('runSearch', () => {
 
     calls = stubSearch1Api(bunRows);
     await runSearch(
-      { search1api: S1, decide: fakeDecide().decide },
+      { search: S1, decide: fakeDecide().decide },
       { request: 'Oppenheimer', window: '7d', sources: ['google', 'imdb'] }
     );
     expect(calls.filter((c) => c.body.search_service === 'imdb').every((c) => !('time_range' in c.body))).toBe(true);
@@ -205,7 +206,7 @@ describe('runSearch', () => {
         : bunRows(call)
     );
     const judge = fakeDecide({ intent: { window: { choice: '7d', probability: 0.8 } } });
-    const out = await runSearch({ search1api: S1, decide: judge.decide }, { request: 'Bun 1.3', sources: ['reddit', 'github'] });
+    const out = await runSearch({ search: S1, decide: judge.decide }, { request: 'Bun 1.3', sources: ['reddit', 'github'] });
     expect(out.errors.map((e) => e.engine).sort()).toEqual(['github', 'google']);
     expect(out.errors.every((e) => e.source === 'github' && e.message === 'upstream broke' && e.code === 'SEARCH1API_HTTP_502')).toBe(true);
     expect(out.totalMs).toBeGreaterThanOrEqual(0);
@@ -221,7 +222,7 @@ describe('runSearch', () => {
       }
       return bunRows(call);
     });
-    const out = await runSearch({ search1api: S1, decide: fakeDecide().decide }, { request: 'Bun 1.3', sources: ['reddit', 'github'] });
+    const out = await runSearch({ search: S1, decide: fakeDecide().decide }, { request: 'Bun 1.3', sources: ['reddit', 'github'] });
     expect(out.errors).toEqual([{ source: 'github', engine: 'google', message: 'upstream broke', code: 'SEARCH1API_HTTP_502' }]);
     expect(out.items.find((i) => i.source === 'github')).toMatchObject({ url: 'https://github.com/oven-sh/bun', ranked: true });
   });
@@ -238,7 +239,7 @@ describe('relevance judgments', () => {
         return 0.95;
       },
     });
-    const out = await runSearch({ search1api: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
+    const out = await runSearch({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
     const hair = out.items.find((i) => i.title.startsWith('Hair'))!;
     expect(hair).toMatchObject({ ranked: false, relevance: null, unscoredReason: 'Provider unavailable (AI_PROVIDER_UNAVAILABLE)' });
     expect(out.items.find((i) => i.title.startsWith('Should'))).toMatchObject({ ranked: true, relevance: 0.95 });
@@ -279,7 +280,7 @@ describe('relevance judgments', () => {
         throw Object.assign(new Error(thrown.message), thrown);
       },
     });
-    const out = await runSearch({ search1api: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
+    const out = await runSearch({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
     expect(out.items.map((i) => [i.ranked, i.relevance, i.unscoredReason])).toEqual([
       [false, null, reason],
       [false, null, reason],
@@ -292,7 +293,7 @@ describe('relevance judgments', () => {
     const judge = fakeDecide({
       relevanceResult: async () => ({ type: 'text-decide', answers: [], traceId: 't' }),
     });
-    const out = await runSearch({ search1api: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
+    const out = await runSearch({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
     expect(out.items).toHaveLength(2);
     for (const item of out.items) {
       expect(item.ranked).toBe(false);
@@ -315,7 +316,7 @@ describe('relevance judgments', () => {
         return 0.8;
       },
     });
-    const out = await runSearch({ search1api: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
+    const out = await runSearch({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
     expect(judge.relevanceCalls()).toHaveLength(8);
     expect(peak).toBe(4);
     expect(out.items.every((i) => i.ranked)).toBe(true);
@@ -324,7 +325,7 @@ describe('relevance judgments', () => {
   it('announces the rows unjudged before their judgments arrive', async () => {
     stubSearch1Api(bunRows);
     const events = await collect(
-      askStream({ search1api: S1, decide: fakeDecide({ relevance: onTopicUnlessHair }).decide }, { request: 'Bun', sources: ['google'], window: 'any' })
+      askStream({ search: S1, decide: fakeDecide({ relevance: onTopicUnlessHair }).decide }, { request: 'Bun', sources: ['google'], window: 'any' })
     );
     expect(events.map((e) => e.type)).toEqual(['intent', 'found', 'lane', 'done']);
     const found = events[1] as Extract<AskEvent, { type: 'found' }>;
@@ -356,7 +357,7 @@ describe('failures are reported, not papered over', () => {
         throw Object.assign(new Error('Local AI is not configured'), { reasonCode: 'AI_LOCAL_CONFIGURATION_NOT_CONFIGURED' });
       },
     });
-    const events = await collect(askStream({ search1api: S1, decide: judge.decide }, { request: 'Bun 1.3 news' }));
+    const events = await collect(askStream({ search: S1, decide: judge.decide }, { request: 'Bun 1.3 news' }));
     expect(events).toEqual([
       { type: 'error', code: 'AI_LOCAL_CONFIGURATION_NOT_CONFIGURED', message: 'Could not interpret the request: Local AI is not configured' },
     ]);
@@ -372,7 +373,7 @@ describe('failures are reported, not papered over', () => {
         throw Object.assign(new Error('Operation timed out'), { name: 'NimiError', code: 'OPERATION_TIMEOUT' });
       },
     });
-    const events = await collect(askStream({ search1api: S1, decide: judge.decide }, { request: 'Bun' }));
+    const events = await collect(askStream({ search: S1, decide: judge.decide }, { request: 'Bun' }));
     expect(events).toEqual([
       { type: 'error', code: 'OPERATION_TIMEOUT', message: 'Timed out reading the request: the 30 s search budget ran out.' },
     ]);
@@ -381,7 +382,7 @@ describe('failures are reported, not papered over', () => {
   it('does not stand explicit choices in for a failed intent judgment', async () => {
     stubSearch1Api(bunRows);
     const judge = fakeDecide({ intent: async () => ({ type: 'text-decide', answers: [], traceId: 't' }) });
-    const failure = runSearch({ search1api: S1, decide: judge.decide }, { request: 'Bun', window: '7d', sources: ['reddit'] });
+    const failure = runSearch({ search: S1, decide: judge.decide }, { request: 'Bun', window: '7d', sources: ['reddit'] });
     await expect(failure).rejects.toBeInstanceOf(SearchFailedError);
     await expect(failure).rejects.toMatchObject({
       code: 'DECISION_ANSWER_INVALID',
@@ -393,7 +394,7 @@ describe('failures are reported, not papered over', () => {
   it('uses the request itself as the query when there is only one candidate', async () => {
     const calls = stubSearch1Api(bunRows);
     const judge = fakeDecide();
-    const out = await runSearch({ search1api: S1, decide: judge.decide }, { request: 'Bun', sources: ['duckduckgo'], window: 'any' });
+    const out = await runSearch({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['duckduckgo'], window: 'any' });
     expect(judge.intentCalls()[0]!.spec.questions.map((q) => q.id)).not.toContain('query');
     expect(out.query).toBe('Bun');
     expect(out.inferred.query).toBeNull();
@@ -411,7 +412,7 @@ describe('failures are reported, not papered over', () => {
         return new Promise(() => undefined);
       },
     });
-    await expect(runSearch({ search1api: S1, decide: judge.decide }, { request: 'Bun' }, { signal: controller.signal }))
+    await expect(runSearch({ search: S1, decide: judge.decide }, { request: 'Bun' }, { signal: controller.signal }))
       .rejects.toMatchObject({ name: 'AbortError' });
     expect(signals[0]!.aborted).toBe(true);
   });
@@ -419,7 +420,7 @@ describe('failures are reported, not papered over', () => {
   it('keeps a judged 0 as a real answer', async () => {
     stubSearch1Api(bunRows);
     const judge = fakeDecide({ relevanceResult: async () => relevanceResult(0) });
-    const out = await runSearch({ search1api: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
+    const out = await runSearch({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: 'any' });
     // 0 is a real answer here, so the rows are judged, off topic.
     expect(out.items.every((i) => i.ranked && i.relevance === 0)).toBe(true);
   });

@@ -22,5 +22,5 @@ export interface SearchTransport {
   /** Whether the host has a Search1API key. Never returns the key. */
   status(): Promise<SearchSettingsStatus>;
   /** Hands the key to the host once; the host stores it privately and reports only the status. */
-  setKey(apiKey: string): Promise<SearchSettingsStatus>;
+  setKey?(apiKey: string): Promise<SearchSettingsStatus>;
 }
