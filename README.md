@@ -1,3 +1,36 @@
+## Android coordination package update — 2026-11-15
+
+Only Kit's explicit override moves from **0.24.0-rc.1** to **0.24.0-rc.4**;
+the declaration remains `^0.24.0-rc.1`. The complete frozen
+`integration-20261114-android-http-rc.4` cohort is retained in this App's own
+`.nimi/local/packages/` directory without replacing the old archives. SDK
+**0.24.0-rc.2**, App Tools **0.16.0-rc.2** and Windows native **0.24.0-rc.1**
+still resolve to their original RC.2 archive paths and bytes. App code, the
+Integration contract, source revision/identity, Search1API credential custody,
+model choice and registrations are unchanged. The installed Android plugin now
+uses `CoordinationHttpClient`; automatic HTTP retry remains disabled.
+
+Offline installation, frozen-lockfile installation, App Tools check,
+renderer/Host types, Web/mobile builds, Capacitor sync and offline Android
+assembly passed. The existing 232 tests and earlier real searches are reused;
+neither the whole business suite nor AI/search calls were repeated for this
+Kit-only Android transport update. The existing Electron **44.7.0** selection
+remains unchanged; installation still reports Kit's Electron 45 peer warning.
+
+New candidate:
+`.nimi/local/android-candidates/jev-search-0.1.2-integration-kit-rc4-20261115-083310-debug.apk`
+(**13,217,465 bytes**, SHA-256
+`1e3beafa2c66e0e5fee1ac45a994b2bdd0f504caea650fa957ce4954a6a413eb`).
+Its verified signer remains
+`756e56a08527a94e830921233bc80f31121fd0fe57dccef1535e27e9eb0a6585`.
+All earlier candidates remain intact. Restoring the original supervised Native
+registration and this candidate's formal Android login / natural-idle first
+reconnect are **NOT-VERIFIED** pending the acceptance slot. The prior transient
+network error is not retrospectively assigned a cause. Search results are
+identity-lived UI state, not durable history across a new process: old 16-result
+screenshots must not be presented or injected as a fresh live result. The
+existing public key-presence/status UI can verify readiness without new AI.
+
 ## Local Web / Android iteration — 2026-11-13
 
 The fixed RC.2 combination is SDK `0.24.0-rc.2`, App Tools `0.16.0-rc.2`, with unchanged Kit/Windows source-native `0.24.0-rc.1` bytes. Complete archives are in `.nimi/local/packages/integration-20261113-rc.2`; older candidates remain untouched. Declarations, overrides and lockfile agree. SDK 730 tests, App 232 tests, typecheck, App Tools check and Web/Android builds pass. The same-package reference was installed/initialized/checked/built earlier; it was not given another source or counted as product acceptance.
