@@ -23,13 +23,31 @@ New candidate:
 `1e3beafa2c66e0e5fee1ac45a994b2bdd0f504caea650fa957ce4954a6a413eb`).
 Its verified signer remains
 `756e56a08527a94e830921233bc80f31121fd0fe57dccef1535e27e9eb0a6585`.
-All earlier candidates remain intact. Restoring the original supervised Native
-registration and this candidate's formal Android login / natural-idle first
-reconnect are **NOT-VERIFIED** pending the acceptance slot. The prior transient
-network error is not retrospectively assigned a cause. Search results are
-identity-lived UI state, not durable history across a new process: old 16-result
-screenshots must not be presented or injected as a fresh live result. The
-existing public key-presence/status UI can verify readiness without new AI.
+All earlier candidates remain intact. The original registration created at
+**2026-09-24T15:45:01.042Z** was identified from the prior acceptance/registration
+logs, then refreshed from the current list and resumed normally. All three
+historical registrations were retained. The supervised Native Host (observed
+PID **152640**, renderer **1531**, CDP **60886**) showed **A key is configured.**
+through its original Search settings, without exposing or changing the key.
+
+The new APK was installed over the original Android package without clearing
+data, opened from the system icon, and completed official Halliday Continue
+through the existing admitted source and standing query/status permission.
+Opening Search settings made a real `search.status` read: **Checking…** became
+**A key is configured.** After at least **69 seconds** of natural foreground
+idle, formal Disconnect showed the actual disconnected state. The account
+popover was closed before using the visible Connect PC control; the first
+actual connection succeeded. Reopening Search settings issued a fresh read,
+again moving from Checking to configured. Screenshots:
+`.nimi/local/ui-audit/2026-11-15-kit-rc4/01-live-configured-status.png` and
+`02-first-idle-connect-fresh-status.png`.
+
+No AI, engine search, credential update, source/permission change or replacement
+registration was used. Search results are identity-lived UI state, not durable
+history across a new process: the older 16-result evidence was retained, not
+recreated or injected as live results. This bounded Native/Android readiness and
+idle-connection pass does not retrospectively diagnose the earlier transient
+network error or establish another physical device/network or public release.
 
 ## Local Web / Android iteration — 2026-11-13
 
