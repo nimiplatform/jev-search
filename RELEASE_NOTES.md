@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.1.3
+
+- Syncs upstream Jev Search through `fbaf036`: selects per-engine literal query spans through Nimi `text.decide`, queries Hacker News, Reddit and GitHub directly through their dedicated engines without Google site lanes, and updates Search1API links to `s1.dev`.
+- Upgrades to published Nimi App Tools `0.16.0-rc.10`, SDK `0.24.0-rc.10`, Kit `0.24.0-rc.16` and Electron 45.
+- Adds PC Integration provider support (`search.query`, `search.status`) while keeping the encrypted Search1API key on the PC, and prepares the static hosted Web candidate (`public_slug: jev-search`).
+
 ## 0.1.2
 
 - Fixes the search-header icon in installed Windows packages by resolving it beside the packaged page instead of at the filesystem root. Search behavior and saved credentials are unchanged.

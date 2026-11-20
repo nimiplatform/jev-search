@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import type { NimiAppRuntimeClient, NimiIntegrationCall, NimiIntegrationConsumerClient } from '@nimiplatform/sdk/app';
-import { createRemoteSearchTransport } from '../src/lib/remote-search-transport';
+import type { NimiAppRuntimeClient, NimiIntegrationCall } from '@nimiplatform/sdk/app';
+import { createRemoteSearchTransport, type SearchIntegrationClient } from '../src/lib/remote-search-transport';
 import { SEARCH_INTEGRATION_ID, SEARCH_OPERATION_NAMES, SEARCH_OPERATIONS } from '../src/lib/search-integration';
 import type { TaskEvent } from '../src/lib/search-protocol';
 import type { DecisionSpec } from '../src/lib/decide';
@@ -16,10 +16,9 @@ function setup() {
     return { output: { type: 'text-decide', answers: result.answers }, traceId: result.traceId };
   });
   const ai = { scenario: { execute } } as unknown as NimiAppRuntimeClient['ai'];
-  const api: NimiIntegrationConsumerClient = {
+  const api: SearchIntegrationClient = {
     listCatalog: vi.fn(async () => [{ targetRef: 'pc', integrationId: SEARCH_INTEGRATION_ID, kind: 'app', available: true,
       displayName: 'PC', accountLabel: '', operations: [], permittedOperations: SEARCH_OPERATION_NAMES, skill: '' }]),
-    listConnections: vi.fn(async () => []), listCalls: vi.fn(async () => []),
     invoke: vi.fn(async ({ operation }) => operation === SEARCH_OPERATIONS.status
       ? call(operation, 'completed', { search1apiConfigured: true })
       : call(operation, 'completed', { results: [{ title: 'Bun', link: 'https://example.com/bun', snippet: 'A runtime' }] })),

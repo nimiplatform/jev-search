@@ -7,7 +7,8 @@ import { memoryCache } from './cache';
 import { createNimiDecide } from './nimi-decide';
 import { validateAskRequest } from './validate';
 
-export type SearchRuntimeScope = { integration: NimiIntegrationConsumerClient; ai: NimiAppRuntimeClient['ai']; signal: AbortSignal };
+export type SearchIntegrationClient = Pick<NimiIntegrationConsumerClient, 'listCatalog' | 'invoke' | 'getCall' | 'cancelCall'>;
+export type SearchRuntimeScope = { integration: SearchIntegrationClient; ai: NimiAppRuntimeClient['ai']; signal: AbortSignal };
 export type SearchScopeResolver = (signal?: AbortSignal) => Promise<SearchRuntimeScope>;
 const failure = (code: string, message: string) => Object.assign(new Error(message), { reasonCode: code });
 function within<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -33,7 +34,7 @@ function assertCompleted(call: NimiIntegrationCall) {
 /** One identity view. PC engine queries and direct Runtime AI retain their own owners. */
 export function createRemoteSearchTransport(resolveScope: SearchScopeResolver, pollMs = 250): SearchTransport {
   const cache = memoryCache();
-  async function target(api: NimiIntegrationConsumerClient, signal: AbortSignal) {
+  async function target(api: SearchIntegrationClient, signal: AbortSignal) {
     const targets = (await within(api.listCatalog(), signal)).filter(row => row.integrationId === SEARCH_INTEGRATION_ID && row.available);
     if (!targets.length) throw failure('SEARCH_PC_APP_UNAVAILABLE', 'Open Jev Search on your PC and keep it open while searching here.');
     const allowed = targets.filter(row => SEARCH_OPERATION_NAMES.every(name => row.permittedOperations.includes(name)));
@@ -41,7 +42,7 @@ export function createRemoteSearchTransport(resolveScope: SearchScopeResolver, p
     if (allowed.length !== 1) throw failure('SEARCH_TARGET_AMBIGUOUS', 'More than one PC Jev Search is available. In Nimi Home → Integrations, keep access to the one you want to use.');
     return allowed[0]!.targetRef;
   }
-  async function readCall(api: NimiIntegrationConsumerClient, targetRef: string, operation: string, input: unknown, signal: AbortSignal) {
+  async function readCall(api: SearchIntegrationClient, targetRef: string, operation: string, input: unknown, signal: AbortSignal) {
     let callId: string | null = null, finished = false, cancelSent = false;
     const cancel = () => {
       if (!callId || finished || cancelSent) return;
