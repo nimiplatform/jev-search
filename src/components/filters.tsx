@@ -148,7 +148,7 @@ export function Filters({
             onClick={onReset}
             type="button"
           >
-            let Jev decide
+            let model decide
           </button>
         )}
       </div>

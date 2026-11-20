@@ -52,7 +52,6 @@ export function sourceProgress(state: AskState): SourceProgress[] {
       if (event?.error) {
         failures.push({
           engine: lane.service,
-          ...(lane.site ? { site: lane.site } : {}),
           message: event.error,
           ...(event.errorCode ? { code: event.errorCode } : {}),
         });

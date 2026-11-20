@@ -16,6 +16,16 @@ export interface IntentAnswers {
   entity?: { choice: string; probability: number };
 }
 
+export interface SpanState {
+  fullRequest: string;
+  appliedEngines: string[];
+  appliedTimeRange: string | null;
+  candidateQueries: Record<string, string>;
+}
+
+/** Picks a span by its text; undefined leaves that engine to fall back. */
+export type SpanFn = (state: SpanState, instructions: string, options: DecideOptions) => string | undefined | Promise<string | undefined>;
+
 export type RelevanceFn = (result: { source: string; title: string; snippet: string }, options: DecideOptions) => number | Promise<number>;
 
 /** Answers every question an intent spec asks, from `answers` or plain defaults. */
@@ -45,12 +55,49 @@ export function answerIntent(spec: DecisionSpec, answers: IntentAnswers = {}, tr
   return { type: 'text-decide', answers: out, traceId };
 }
 
+export function answerSpan(spec: DecisionSpec, selectedText: string | undefined, traceId = 'trace-span'): DecisionResult {
+  const question = spec.questions.find((q) => q.id === 'span' && q.kind === 'choice');
+  const state = (spec.state as unknown as { json: SpanState }).json;
+  const choiceId = selectedText
+    ? Object.entries(state.candidateQueries).find(([, value]) => value === selectedText)?.[0]
+    : undefined;
+  if (!question || question.kind !== 'choice' || !choiceId) {
+    return { type: 'text-decide', answers: [], traceId };
+  }
+  return {
+    type: 'text-decide',
+    answers: [
+      {
+        questionId: 'span',
+        kind: 'choice',
+        selectedCandidateId: choiceId,
+        probabilities: question.candidates.map((c) => ({
+          candidateId: c.id,
+          probability: c.id === choiceId ? 1 : 0,
+        })),
+      },
+    ],
+    traceId,
+  };
+}
+
 export function relevanceResult(trueProbability: number, traceId = 'trace-relevance'): DecisionResult {
   return { type: 'text-decide', answers: [{ questionId: 'relevant', kind: 'boolean', trueProbability }], traceId };
 }
 
 export function isIntentSpec(spec: DecisionSpec): boolean {
   return spec.questions.some((q) => q.id === 'window');
+}
+
+export function isSpanSpec(spec: DecisionSpec): boolean {
+  return spec.questions.some((q) => q.id === 'span');
+}
+
+export function spanSubject(spec: DecisionSpec): { state: SpanState; instructions: string } {
+  const state = (spec.state as unknown as { json: SpanState }).json;
+  const question = spec.questions.find((q) => q.id === 'span');
+  const instructions = question && 'text' in question.instructions ? question.instructions.text : '';
+  return { state, instructions };
 }
 
 export function relevanceSubject(spec: DecisionSpec): { source: string; title: string; snippet: string } {
@@ -66,13 +113,15 @@ export interface DecideCall {
 type RawDecide = (spec: DecisionSpec, options: DecideOptions) => Promise<DecisionResult>;
 
 /**
- * A DecideFn that answers intent specs from `intent` and relevance specs from
- * `relevance` (a probability per result), recording every call. `intent` or
- * `relevanceResult` can instead produce, or reject with, anything a test needs.
+ * A DecideFn that answers intent specs from `intent`, span specs from `span`
+ * (or empty fallback by default), and relevance specs from `relevance`,
+ * recording every call.
  */
 export function fakeDecide(
   config: {
     intent?: IntentAnswers | RawDecide;
+    span?: SpanFn;
+    spanResult?: RawDecide;
     relevance?: RelevanceFn;
     relevanceResult?: RawDecide;
   } = {}
@@ -83,6 +132,12 @@ export function fakeDecide(
     if (isIntentSpec(spec)) {
       return typeof config.intent === 'function' ? config.intent(spec, options) : answerIntent(spec, config.intent);
     }
+    if (isSpanSpec(spec)) {
+      if (config.spanResult) return config.spanResult(spec, options);
+      if (!config.span) return answerSpan(spec, undefined);
+      const { state, instructions } = spanSubject(spec);
+      return answerSpan(spec, await config.span(state, instructions, options));
+    }
     if (config.relevanceResult) return config.relevanceResult(spec, options);
     const relevance = config.relevance ?? (() => 0.9);
     return relevanceResult(await relevance(relevanceSubject(spec), options));
@@ -91,7 +146,8 @@ export function fakeDecide(
     decide,
     calls,
     intentCalls: () => calls.filter((c) => isIntentSpec(c.spec)),
-    relevanceCalls: () => calls.filter((c) => !isIntentSpec(c.spec)),
+    spanCalls: () => calls.filter((c) => isSpanSpec(c.spec)),
+    relevanceCalls: () => calls.filter((c) => !isIntentSpec(c.spec) && !isSpanSpec(c.spec)),
   };
 }
 

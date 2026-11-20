@@ -6,6 +6,7 @@ import { freshnessScore, isPublicationStale, resolvePublication, stripAgePrefix 
 import { mergeItems } from './merge';
 import type { RankedItem } from './rank';
 import { Search1ApiNotConfiguredError, type RawResult, type SearchParams } from './search1api';
+import { selectSpans } from './spans';
 import {
   DEFAULT_SOURCE_IDS,
   SOURCE_IDS,
@@ -31,13 +32,21 @@ export interface LaneError {
   code: string;
 }
 
+/**
+ * Per-engine span selection via Nimi `text.decide`, then the intent judgment's
+ * candidate pick, then the request as typed.
+ */
+export type QueryOrigin = 'jev' | 'intent' | 'request';
+
 export interface IntentEvent {
   type: 'intent';
   request: string;
-  /** Keyword query actually sent to the engines. */
+  /** Query of the first chosen source, for one-line summaries; see `queries` for each source. */
   query: string;
-  /** Name-or-title query sent to catalogue engines such as IMDb. */
-  entityQuery: string;
+  /** Query each chosen source's engine receives. */
+  queries: Partial<Record<SourceId, string>>;
+  /** Where each source's query came from; `request` means the words as typed. */
+  queryFrom: Partial<Record<SourceId, QueryOrigin>>;
   candidates: string[];
   window: WindowId;
   sources: SourceId[];
@@ -48,6 +57,7 @@ export interface IntentEvent {
     query: Intent['query'];
     entity: Intent['entity'];
   };
+  /** Time until every chosen source had its query. */
   intentMs: number;
 }
 
@@ -206,15 +216,16 @@ async function forEachLimited<T>(items: T[], limit: number, run: (item: T) => Pr
 
 /**
  * The whole search as a stream of events: first what the intent judgment
- * understood (so the UI can show chips immediately), then every engine lane
- * as soon as it has answered and its rows are judged, then a summary. Lanes
- * of one source are not waited on together: the client folds them by URL.
+ * understood and the per-engine queries selected (so the UI can show chips
+ * immediately), then every engine lane as soon as it has answered and its
+ * rows are judged, then a summary.
  *
  * Every decision call gets the time left in the overall budget as its
  * timeout, and the stream never waits past that budget. A failed intent
- * judgment ends the stream with an `error` event; a failed relevance
- * judgment leaves that row unjudged with its reason. Cancelling `signal`
- * makes the stream throw the abort reason.
+ * judgment ends the stream with an `error` event; a failed span selection
+ * falls back to the intent candidate or request; a failed relevance judgment
+ * leaves that row unjudged with its reason. Cancelling `signal` makes the
+ * stream throw the abort reason.
  */
 export async function* askStream(
   deps: PipelineDeps,
@@ -245,23 +256,6 @@ export async function* askStream(
       return cachedSearch(deps.cache, params, () => execute(params, bounded));
     };
 
-    // 0. Speculate: Google with the words as typed, fired alongside the intent
-    //    judgment. Reused when that judgment keeps those words and wants no
-    //    time window, which is most factual questions; otherwise it is dropped.
-    //    An explicit time window rules the reuse out, so no paid call is made.
-    //    Its outcome, failure included, is what the google lane reports:
-    //    a failed speculation is not sent again.
-    const speculative: SearchParams = { query: candidates[0]!, service: 'google', maxResults: RESULTS_PER_LANE };
-    const speculativePromise =
-      !deps.search ||
-      (input.sources && !input.sources.includes('google')) ||
-      (input.window !== undefined && input.window !== 'any')
-        ? null
-        : searchEngine(speculative).then(
-            (value) => ({ ok: true as const, value }),
-            (error: unknown) => ({ ok: false as const, error })
-          );
-
     // 1. Understand the request. Explicit choices never stand in for a failed judgment.
     let intent: Intent;
     try {
@@ -281,7 +275,6 @@ export async function* askStream(
       yield { type: 'error', code: failure.code, message };
       return;
     }
-    const intentMs = Math.round(performance.now() - started);
 
     const window = input.window ?? intent.window.choice;
     let sources: SourceId[];
@@ -293,17 +286,51 @@ export async function* askStream(
       const wanted = SOURCE_IDS.filter((id) => intent.sources[id] >= SOURCE_PROB_THRESHOLD);
       sources = wanted.length > 0 ? wanted : [...DEFAULT_SOURCE_IDS];
     }
-    // With one candidate nothing was asked: the request itself is the query.
-    const query = intent.query ? candidates[intent.query.index]! : candidates[0]!;
-    const entityQuery = intent.entity ? candidates[intent.entity.index]! : query;
     const win = windowById(window);
     const maxAge = win.hours * WINDOW_TOLERANCE;
+
+    // 2. Per-engine spans of the user's own words, chosen through Nimi text.decide.
+    //    Falls back to the intent query (or entity query) pick, then the request as typed.
+    let spanQueries: Partial<Record<SourceId, string>> = {};
+    if (!budget.expired()) {
+      try {
+        const selected = await unlessAborted(
+          selectSpans(
+            deps.decide,
+            { request, sources, timeRange: win.timeRange },
+            { signal: canceled, remainingMs: () => budget.remaining() }
+          ),
+          bounded
+        );
+        spanQueries = selected.queries;
+      } catch (error) {
+        throwIfCanceled();
+        if (budget.expired()) budgetHit = true;
+      }
+    } else {
+      budgetHit = true;
+    }
+
+    // With one candidate nothing was asked: the request itself is the query.
+    const intentQuery = intent.query ? candidates[intent.query.index] : undefined;
+    const entityQuery = intent.entity ? candidates[intent.entity.index] : intentQuery;
+    const queries: Partial<Record<SourceId, string>> = {};
+    const queryFrom: Partial<Record<SourceId, QueryOrigin>> = {};
+    for (const source of sources) {
+      const span = spanQueries[source];
+      const picked = sourceById(source).entityQuery ? entityQuery : intentQuery;
+      queries[source] = span ?? picked ?? request;
+      queryFrom[source] = span ? 'jev' : picked && picked !== request ? 'intent' : 'request';
+    }
+    const queryFor = (source: SourceId): string => queries[source] ?? request;
+    const intentMs = Math.round(performance.now() - started);
 
     yield {
       type: 'intent',
       request,
-      query,
-      entityQuery,
+      query: queryFor(sources[0]!),
+      queries,
+      queryFrom,
       candidates,
       window,
       sources,
@@ -312,7 +339,7 @@ export async function* askStream(
     };
     throwIfCanceled();
 
-    // 2. Every lane searches, filters by age, and has each row judged on its
+    // 3. Every lane searches, filters by age, and has each row judged on its
     //    own. The 'found' event goes out between the two steps so the page can
     //    count the rows before they are judged.
     const found: FoundEvent[] = [];
@@ -363,27 +390,14 @@ export async function* askStream(
     const runLane = async (source: SourceId, lane: Lane): Promise<LaneEvent> => {
       const t0 = performance.now();
       const params: SearchParams = {
-        query: lane.entityQuery ? entityQuery : query,
+        query: queryFor(source),
         service: lane.service,
         timeRange: lane.timeFilter === false ? undefined : win.timeRange,
         maxResults: RESULTS_PER_LANE,
-        includeSites: lane.site ? [lane.site] : [],
       };
-      const sameAsSpeculative =
-        speculativePromise !== null &&
-        params.service === speculative.service &&
-        params.query === speculative.query &&
-        params.timeRange === undefined &&
-        params.includeSites!.length === 0;
       let raw: RawResult[];
       try {
-        if (sameAsSpeculative) {
-          const outcome = await unlessAborted(speculativePromise!, bounded);
-          if (!outcome.ok) throw outcome.error;
-          raw = outcome.value.results;
-        } else {
-          raw = (await unlessAborted(searchEngine(params), bounded)).results;
-        }
+        raw = (await unlessAborted(searchEngine(params), bounded)).results;
       } catch (error) {
         let message: string;
         let errorCode: string;
@@ -437,7 +451,7 @@ export async function* askStream(
         announce({ type: 'found', source, engine: lane.service, items: items.map((it) => ({ ...it })), searchMs });
       }
 
-      // 3. Judge each row against the original request, a few at a time.
+      // 4. Judge each row against the original request, a few at a time.
       const t1 = performance.now();
       await forEachLimited(items, JUDGMENTS_PER_LANE, judge);
       return {

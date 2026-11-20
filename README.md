@@ -77,9 +77,9 @@ Upgrade verification: public-registry installation, frozen-lockfile installation
 
 [![Jev Search homepage](public/og-home.png)](https://jev.s1.dev)
 
-Search the web in plain language. Jev Search chooses sources, time ranges and search terms, then ranks the results returned through [Search1API](https://www.search1api.com). You get links and snippets, with visible relevance judgments and editable filters. No generated answers.
+Search the web in plain language. Jev Search chooses sources, time ranges and search terms, then ranks the results returned through [Search1API](https://s1.dev). You get links and snippets, with visible relevance judgments and editable filters. No generated answers.
 
-This fork adapts the upstream web app ([superagents-lab/jev-search](https://github.com/superagents-lab/jev-search), hosted at [jev.s1.dev](https://jev.s1.dev)) to run as a Nimi desktop App. The adaptation starts from upstream `main` at `67027d0`; later upstream changes are not included. Jev Search is built by Search1API; it is an independent project, not an official TypeSafe product.
+This fork adapts the upstream web app ([superagents-lab/jev-search](https://github.com/superagents-lab/jev-search), hosted at [jev.s1.dev](https://jev.s1.dev)) to run as a Nimi desktop and hosted Web App. The adaptation merges upstream `main` through `fbaf036` (per-engine query spans, dedicated platform engines without Google site lanes, and updated `s1.dev` links); Cloudflare Worker, SSR changelog/stars, Clairic and direct multi-provider selector paths remain replaced by Nimi `text.decide` and Nimi AI settings. Jev Search is built by Search1API; it is an independent project, not an official TypeSafe product.
 
 ## Nimi desktop adaptation
 
@@ -109,13 +109,13 @@ The page is mounted with `mountJevSearch(session, createTransport)` from `src/ap
 
 ## How it works
 
-1. **Understand.** One typed decision reads your request: how recent the results should be, whether it wants each source, and which search terms and name to use. You can override the source and time chips.
-2. **Search.** Google, DuckDuckGo and Yandex search the open web. Hacker News, Reddit and GitHub each combine a Google site-restricted search with their dedicated engine (Hacker News uses the news endpoint). X, arXiv, YouTube, Wikipedia, IMDb and WeChat use vertical engines. Calls run concurrently; one failed engine does not discard another engine's results.
+1. **Understand.** One typed decision reads your request: how recent the results should be, whether it wants each source, and fallback search terms. A second span-selection decision picks a literal substring of your words per engine group (filtering out engine scope names like "on GitHub"). You can override the source and time chips.
+2. **Search.** Google, DuckDuckGo and Yandex search the open web. Hacker News (via the news endpoint), Reddit, GitHub, X, arXiv, YouTube, Wikipedia, IMDb and WeChat each search their own dedicated engine without Google site-restricted lanes. Calls run concurrently; one failed engine does not discard another engine's results.
 3. **Rank.** Each result is judged for relevance in its own decision, four at a time per engine. Results are merged by URL, ordered by relevance, engine agreement and original rank, and shown as each engine finishes. Lower-scoring results are grouped separately. A failed source shows a warning rather than a zero-result count.
 
 Try “Rust async runtimes on Hacker News this month”, “What do Reddit users think of the Framework laptop?”, or “New papers on speculative decoding”. These are plain-language requests, not hardcoded filters; the last one names no source or time and lets the app choose.
 
-Each engine has a 15-second deadline, and the whole search, from reading the request to the last judgment, fits in a 30-second budget: every decision gets the time left in that budget as its timeout. Google may start speculatively while the request is being read. Successful, non-empty engine responses are cached in the host's memory for 10 minutes to 6 hours, depending on the time window.
+Each engine has a 15-second deadline, and the whole search, from reading the request to the last judgment, fits in a 30-second budget: every decision gets the time left in that budget as its timeout. Successful, non-empty engine responses are cached in the host's memory for 10 minutes to 6 hours, depending on the time window.
 
 The optional `s` source list is capped at the number of supported sources (currently 12 entries before filtering); longer lists are rejected before any search. Repeated valid sources are merged, preserving their first occurrence, so repeating a source cannot multiply search or ranking calls. Selecting all supported sources remains allowed.
 

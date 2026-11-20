@@ -120,8 +120,8 @@ export function SettingsButton() {
             {notice && <p className="mt-2 text-muted-foreground">{notice}</p>}
             <p className="mt-3 text-xs text-muted-foreground">
               Search1API runs the engine searches. Get a key at{' '}
-              <a className="text-link underline" href="https://www.search1api.com" rel="noreferrer" target="_blank">
-                search1api.com
+              <a className="text-link underline" href="https://s1.dev" rel="noreferrer" target="_blank">
+                s1.dev
               </a>
               . Relevance and source choices are judged by the AI configured in Nimi.
             </p>

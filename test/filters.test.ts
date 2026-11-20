@@ -10,7 +10,10 @@ import { SOURCE_IDS, type SourceId } from '@/lib/sources';
 function intent(sources: SourceId[]): IntentEvent {
   return {
     type: 'intent', request: 'TypeSafe Jev news in the past 24 hours',
-    query: 'TypeSafe Jev', entityQuery: 'TypeSafe Jev', candidates: ['TypeSafe Jev'],
+    query: 'TypeSafe Jev',
+    queries: Object.fromEntries(sources.map((id) => [id, 'TypeSafe Jev'])),
+    queryFrom: Object.fromEntries(sources.map((id) => [id, 'jev' as const])),
+    candidates: ['TypeSafe Jev'],
     window: '24h', sources, intentMs: 100,
     inferred: {
       window: { choice: '24h', probability: 0.9 },
@@ -25,15 +28,15 @@ function lane(source: SourceId, engine: string, items: RankedItem[], error?: str
 }
 
 function row(source: SourceId, id: string): RankedItem {
-  return { id, source, title: id, url: `https://e.com/${id}`, snippet: '', ageHours: null, relevance: 0.9, ranked: true, freshness: 0.5, position: 1, engines: ['google'] };
+  return { id, source, title: id, url: `https://e.com/${id}`, snippet: '', ageHours: null, relevance: 0.9, ranked: true, freshness: 0.5, position: 1, engines: [source] };
 }
 
-function render(state: Partial<AskState> & Pick<AskState, 'intent'>): string {
+function render(state: Partial<AskState> & Pick<AskState, 'intent'>, explicit?: { window?: '24h'; sources?: SourceId[] }): string {
   const full: AskState = {
     phase: 'done', taskId: 'task-1', items: [], found: {}, lanes: {}, totalMs: 15_000, timedOut: false, error: null, ...state,
   };
   return renderToStaticMarkup(createElement(Filters, {
-    state: full, explicitWindow: undefined, explicitSources: undefined,
+    state: full, explicitWindow: explicit?.window, explicitSources: explicit?.sources,
     onWindow: () => undefined, onSources: () => undefined,
     onReset: () => undefined,
   }));
@@ -60,18 +63,13 @@ describe('source result counts', () => {
     expect(html).toContain('>0</span>');
   });
 
-  it('marks a source where one engine failed even though another answered', () => {
+  it('shows a neutral reset label when explicit filters are set', () => {
     const html = render({
       intent: intent(['reddit']),
-      items: [row('reddit', 'a'), row('reddit', 'b')],
-      found: { 'reddit/google': 0, 'reddit/reddit': 2 },
-      lanes: {
-        'reddit/google': lane('reddit', 'google', [], 'upstream broke'),
-        'reddit/reddit': lane('reddit', 'reddit', [row('reddit', 'a'), row('reddit', 'b')]),
-      },
-    });
-    expect(html).toContain('Reddit, 2 results; 1 of 2 searches failed');
-    expect(html).not.toContain('Reddit: search failed');
+      found: { 'reddit/reddit': 1 },
+      lanes: { 'reddit/reddit': lane('reddit', 'reddit', [row('reddit', 'a')]) },
+    }, { sources: ['reddit'] });
+    expect(html).toContain('let model decide');
   });
 
   it('does not show a count for a source the user stopped before it finished', () => {
@@ -79,7 +77,7 @@ describe('source result counts', () => {
       phase: 'stopped',
       intent: intent(['google', 'reddit']),
       items: [row('google', 'a')],
-      found: { 'google/google': 1, 'reddit/google': 3 },
+      found: { 'google/google': 1, 'reddit/reddit': 3 },
       lanes: { 'google/google': lane('google', 'google', [row('google', 'a')]) },
     });
     expect(html).toContain('Google, 1 results');

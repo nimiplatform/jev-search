@@ -1,5 +1,6 @@
 import { CheckIcon, ChevronDownIcon, LoaderCircleIcon, SquareIcon, TriangleAlertIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import type { IntentEvent } from '@/lib/pipeline';
 import { relevanceGroup } from '@/lib/rank';
 import { sourceProgress, type SourceProgress } from '@/lib/progress';
 import { sourceById, windowById, type SourceId } from '@/lib/sources';
@@ -20,8 +21,19 @@ function notJudged(count: number): string {
 }
 
 /** Where each chosen source is, in words. */
-function sourceLine(p: SourceProgress, stopped: boolean): Line {
-  const label = sourceById(p.id).label;
+function sourceLine(p: SourceProgress, stopped: boolean, intent: IntentEvent): Line {
+  const name = sourceById(p.id).label;
+  // Engines can receive different spans of the request; name a source's own
+  // query when it is not the one in the "Looking for" line.
+  const asked = intent.queries?.[p.id];
+  const label =
+    asked && asked !== intent.query ? (
+      <>
+        {name} <span className="text-muted-foreground">for “{asked}”</span>
+      </>
+    ) : (
+      name
+    );
   const base = { key: p.id, icon: p.id };
   switch (p.status) {
     case 'waiting':
@@ -132,7 +144,7 @@ export function Working({ state, actions }: { state: AskState; actions?: React.R
 
   const { intent } = state;
   const progress = sourceProgress(state);
-  const lines = progress.map((p) => sourceLine(p, state.phase === 'stopped'));
+  const lines = intent ? progress.map((p) => sourceLine(p, state.phase === 'stopped', intent)) : [];
   const found = Object.values(state.found).reduce((n, c) => n + c, 0);
   const answering = state.items.filter((i) => relevanceGroup(i) === 'on-topic').length;
   const unscored = state.items.filter((i) => relevanceGroup(i) === 'unscored').length;

@@ -37,7 +37,8 @@ const intent = (taskId: string): TaskEvent => ({
   taskId,
   request: 'Bun',
   query: 'Bun',
-  entityQuery: 'Bun',
+  queries: { google: 'Bun' },
+  queryFrom: { google: 'request' },
   candidates: ['Bun'],
   window: 'any',
   sources: ['google'],
@@ -194,13 +195,13 @@ describe('session, transport and host together', () => {
     session.start({ q: 'Bun', w: 'any', s: ['google', 'reddit'] });
     await vi.waitFor(() => expect(session.state.phase).toBe('done'));
     expect(session.state.intent?.sources).toEqual(['google', 'reddit']);
-    expect(Object.keys(session.state.lanes).sort()).toEqual(['google/google', 'reddit/google', 'reddit/reddit']);
+    expect(Object.keys(session.state.lanes).sort()).toEqual(['google/google', 'reddit/reddit']);
     expect(session.state.items.every((i) => i.ranked)).toBe(true);
   });
 
   it('stops a search in the host and keeps finished rows', async () => {
-    // Google answers, Reddit's engines never do.
-    stubSearch1Api((call, init) => (call.body.search_service === 'google' && !(call.body.include_sites as string[]).length ? rows(call) : untilAborted<Response>(init?.signal ?? undefined)));
+    // Google answers, Reddit's engine never does.
+    stubSearch1Api((call, init) => (call.body.search_service === 'google' ? rows(call) : untilAborted<Response>(init?.signal ?? undefined)));
     const host = createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('k') });
     const cancel = vi.spyOn(host, 'cancel');
     const session = createAskSession(inProcessTransport(host), () => undefined);

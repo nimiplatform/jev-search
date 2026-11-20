@@ -9,9 +9,14 @@ import { sourceProgress } from '@/lib/progress';
 import type { RankedItem } from '@/lib/rank';
 import { SOURCE_IDS, type SourceId } from '@/lib/sources';
 
-function intent(sources: SourceId[]): IntentEvent {
+function intent(sources: SourceId[], queries?: Partial<Record<SourceId, string>>): IntentEvent {
+  const resolved = queries ?? Object.fromEntries(sources.map((id) => [id, 'Bun']));
   return {
-    type: 'intent', request: 'Bun', query: 'Bun', entityQuery: 'Bun', candidates: ['Bun'],
+    type: 'intent', request: 'Bun',
+    query: resolved[sources[0]!] ?? 'Bun',
+    queries: resolved,
+    queryFrom: Object.fromEntries(sources.map((id) => [id, 'jev' as const])),
+    candidates: ['Bun'],
     window: 'any', sources, intentMs: 100,
     inferred: {
       window: { choice: 'any', probability: 0.9 },
@@ -24,7 +29,7 @@ function intent(sources: SourceId[]): IntentEvent {
 function row(source: SourceId, id: string, relevance: number | null, unscoredReason?: string): RankedItem {
   return {
     id, source, title: id, url: `https://e.com/${id}`, snippet: '', ageHours: null,
-    relevance, ranked: relevance !== null, freshness: 0.5, position: 1, engines: ['google'],
+    relevance, ranked: relevance !== null, freshness: 0.5, position: 1, engines: [source],
     ...(unscoredReason ? { unscoredReason } : {}),
   };
 }
@@ -64,27 +69,24 @@ describe('search progress', () => {
     expect(sourceProgress(s).map((p) => [p.id, p.status])).toEqual([['google', 'done'], ['reddit', 'unfinished']]);
   });
 
-  it('marks a source with one failed engine as partial and counts rows that were not judged', () => {
+  it('names a source query when it differs from the summary query and counts unjudged rows', () => {
     const rows = [row('reddit', 'a', 0.9), row('reddit', 'b', null, 'Provider unavailable (AI_PROVIDER_UNAVAILABLE)')];
     const s = state({
       phase: 'done',
       totalMs: 2_000,
-      intent: intent(['reddit']),
+      intent: intent(['github', 'reddit'], { github: 'FastAPI JWT', reddit: 'FastAPI performance' }),
       items: rows,
-      found: { 'reddit/google': 0, 'reddit/reddit': 2 },
+      found: { 'github/github': 0, 'reddit/reddit': 2 },
       lanes: {
-        'reddit/google': lane('reddit', 'google', [], { message: 'upstream broke', code: 'SEARCH1API_HTTP_502' }),
+        'github/github': lane('github', 'github', []),
         'reddit/reddit': lane('reddit', 'reddit', rows),
       },
     });
     const html = render(s);
-    expect(html).toContain('Reddit · 1 of 2 answer you, 1 not judged · 1 of 2 searches failed');
+    expect(html).toContain('Looking for <span class="text-foreground">“FastAPI JWT”</span>');
+    expect(html).toContain('Reddit <span class="text-muted-foreground">for “FastAPI performance”</span>');
+    expect(html).toContain('1 of 2 answer you, 1 not judged');
     expect(html).toContain('1 answer you, 1 not judged');
-
-    const notices = renderToStaticMarkup(createElement(SourceNotices, { progress: sourceProgress(s) }));
-    expect(notices).toContain('Reddit answered in part');
-    expect(notices).toContain('Google (reddit.com): upstream broke');
-    expect(notices).toContain('Results from its other search are shown.');
   });
 
   it('says a source failed outright instead of reporting nothing there', () => {
@@ -110,10 +112,9 @@ describe('search progress', () => {
     const s = state({
       phase: 'done',
       intent: intent(['google', 'reddit']),
-      found: { 'google/google': 0, 'reddit/google': 0, 'reddit/reddit': 0 },
+      found: { 'google/google': 0, 'reddit/reddit': 0 },
       lanes: {
         'google/google': lane('google', 'google', [], notConfigured),
-        'reddit/google': lane('reddit', 'google', [], notConfigured),
         'reddit/reddit': lane('reddit', 'reddit', [], notConfigured),
       },
     });

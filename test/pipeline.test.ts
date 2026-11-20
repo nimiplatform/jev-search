@@ -1,11 +1,16 @@
 import { search, type SearchParams } from '@/lib/search1api';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryCache } from '@/lib/cache';
+import { buildCandidates } from '@/lib/candidates';
 import { askStream, runSearch, SearchFailedError, type AskEvent, type LaneEvent } from '@/lib/pipeline';
 import { compareItems } from '@/lib/rank';
-import { fakeDecide, relevanceResult, stubSearch1Api, type SearchCall } from './support/fakes';
+import { fakeDecide, relevanceResult, spanSubject, stubSearch1Api, type SearchCall } from './support/fakes';
 
 const S1 = (params: SearchParams, signal: AbortSignal) => search({ apiKey: 's1' }, params, signal);
+
+beforeEach(() => {
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -43,12 +48,13 @@ describe('runSearch', () => {
       { request: 'Bun', sources: ['reddit', 'reddit', 'reddit'], window: 'any' }
     );
 
-    expect(calls.map((c) => c.body.search_service).sort()).toEqual(['google', 'reddit']);
-    // One intent judgment, then one relevance judgment per row of each lane.
+    expect(calls.map((c) => c.body.search_service)).toEqual(['reddit']);
+    // One intent judgment and one relevance judgment; a one-word request needs no span choice.
     expect(judge.intentCalls()).toHaveLength(1);
-    expect(judge.relevanceCalls()).toHaveLength(2);
+    expect(judge.spanCalls()).toHaveLength(0);
+    expect(judge.relevanceCalls()).toHaveLength(1);
     expect(out.sources).toEqual(['reddit']);
-    expect(out.lanes).toHaveLength(2);
+    expect(out.lanes).toHaveLength(1);
     expect(out.items).toHaveLength(1);
     expect(out.items[0]).toMatchObject({ relevance: 0.9, ranked: true });
     expect(out).not.toHaveProperty('tokens');
@@ -89,7 +95,7 @@ describe('runSearch', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('infers window and sources, picks the stripped query, and judges each result', async () => {
+  it('infers window and sources, picks the span query, and judges each result', async () => {
     const calls = stubSearch1Api(bunRows);
     const judge = fakeDecide({
       intent: {
@@ -98,6 +104,7 @@ describe('runSearch', () => {
         query: { choice: 'c1', probability: 0.8 },
         entity: { choice: 'c0', probability: 0.9 },
       },
+      span: () => 'Bun 1.3',
       relevance: onTopicUnlessHair,
     });
     const out = await runSearch(
@@ -108,35 +115,91 @@ describe('runSearch', () => {
     expect(out.window).toBe('7d');
     expect(out.sources).toEqual(['reddit']);
     expect(out.query).toBe('Bun 1.3');
+    expect(out.queries).toEqual({ reddit: 'Bun 1.3' });
+    expect(out.queryFrom).toEqual({ reddit: 'jev' });
     expect(out.inferred.window).toEqual({ choice: '7d', probability: 0.8 });
     expect(out.inferred.sources.reddit).toBe(0.9);
     expect(out.inferred.query).toEqual({ index: 1, probability: 0.8 });
 
-    const searchCalls = calls.filter((c) => c.body.query === 'Bun 1.3' && c.body.time_range === 'week');
-    expect(searchCalls.map((c) => c.body.search_service).sort()).toEqual(['google', 'reddit']);
-    expect(searchCalls.find((c) => c.body.search_service === 'reddit')!.body).toMatchObject({ include_sites: [], exclude_sites: [] });
-    expect(searchCalls.find((c) => c.body.search_service === 'google')!.body).toMatchObject({
-      query: 'Bun 1.3',
-      time_range: 'week',
-      include_sites: ['reddit.com'],
-    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.body).toEqual({ query: 'Bun 1.3', search_service: 'reddit', time_range: 'week', max_results: 8 });
 
-    // Lanes folded by URL: the shared URL is one row with both engines; the
-    // stale reddit row (Oct 2025) is outside the window and dropped.
-    expect(out.items).toHaveLength(2);
-    expect(out.items[0]).toMatchObject({ relevance: 0.95, ranked: true, ageHours: 72, snippet: 'runtime' });
-    expect(out.items[0]!.engines.sort()).toEqual(['google', 'reddit']);
-    expect(out.items[1]).toMatchObject({ relevance: 0.05, ranked: true, ageHours: 24, engines: ['google'] });
-    expect(out.lanes.find((l) => l.engine === 'reddit')).toMatchObject({ stale: 1 });
-    // Each result is judged in its own request: three rows, three judgments.
-    expect(judge.relevanceCalls().map((c) => (c.spec.state as { json: { result: { title: string } } }).json.result.title).sort())
-      .toEqual(['Hair up in a bun : r/hair - Reddit', 'Should I move away from Bun? - Reddit', 'Should I move away from Bun? - Reddit']);
+    // The stale reddit row (Oct 2025) is outside the window and dropped.
+    expect(out.items).toHaveLength(1);
+    expect(out.items[0]).toMatchObject({ relevance: 0.95, ranked: true, ageHours: 72, snippet: 'runtime', engines: ['reddit'] });
+    expect(out.lanes[0]).toMatchObject({ stale: 1 });
+    expect(judge.relevanceCalls()).toHaveLength(1);
     expect(judge.relevanceCalls()[0]!.spec.state).toMatchObject({
       json: { request: 'what are people saying about Bun 1.3 this week', result: { source: 'reddit' } },
     });
   });
 
-  it('respects explicit window and sources', async () => {
+  it('gives each engine its own span query, then falls back to the intent pick', async () => {
+    const calls = stubSearch1Api(bunRows);
+    const request = 'On GitHub find FastAPI JWT authentication examples; on Reddit find FastAPI production performance experiences.';
+    const judge = fakeDecide({
+      intent: { query: { choice: 'c1', probability: 0.8 } },
+      span: (_state, instructions) =>
+        instructions.includes('GitHub-specific')
+          ? 'FastAPI JWT authentication examples'
+          : instructions.includes('Reddit-specific')
+            ? 'FastAPI production performance experiences'
+            : instructions.includes('general web pages')
+              ? 'FastAPI JWT authentication examples'
+              : undefined,
+    });
+    const out = await runSearch(
+      { search: S1, decide: judge.decide },
+      { request, window: 'any', sources: ['google', 'duckduckgo', 'github', 'reddit', 'youtube'] }
+    );
+    expect(out.queries).toEqual({
+      google: 'FastAPI JWT authentication examples',
+      duckduckgo: 'FastAPI JWT authentication examples',
+      github: 'FastAPI JWT authentication examples',
+      reddit: 'FastAPI production performance experiences',
+      youtube: buildCandidates(request)[1],
+    });
+    expect(out.queryFrom).toEqual({ google: 'jev', duckduckgo: 'jev', github: 'jev', reddit: 'jev', youtube: 'intent' });
+    expect(out.query).toBe(out.queries.google);
+    expect(calls.find((c) => c.body.search_service === 'reddit')!.body.query).toBe('FastAPI production performance experiences');
+    expect(calls.find((c) => c.body.search_service === 'youtube')!.body.query).toBe(buildCandidates(request)[1]);
+
+    // Google + DuckDuckGo share one web-note call; GitHub, Reddit, YouTube each get one.
+    const spans = judge.spanCalls().map((c) => spanSubject(c.spec));
+    expect(spans).toHaveLength(4);
+    for (const { state } of spans) {
+      expect(state.appliedEngines).toEqual(['google', 'duckduckgo', 'github', 'reddit', 'youtube']);
+      expect(state.fullRequest).toBe(request);
+      const candidates = Object.values(state.candidateQueries);
+      expect(candidates[0]).toBe(request);
+      expect(candidates.slice(1).some((c) => /GitHub|Reddit/.test(c))).toBe(false);
+    }
+  });
+
+  it("falls back to the intent's query pick when span selection fails, then to the request", async () => {
+    const calls = stubSearch1Api(bunRows);
+    const request = 'who directed the movie Past Lives';
+    const picked = buildCandidates(request)[1]!;
+    const failingJudge = fakeDecide({
+      intent: { query: { choice: 'c1', probability: 0.8 } },
+      spanResult: async () => {
+        throw Object.assign(new Error('Span model busy'), { reasonCode: 'AI_PROVIDER_UNAVAILABLE' });
+      },
+    });
+    const out = await runSearch({ search: S1, decide: failingJudge.decide }, { request, window: 'any', sources: ['google', 'imdb'] });
+    expect(picked).not.toBe(request);
+    expect(out.queries).toEqual({ google: picked, imdb: picked });
+    expect(out.queryFrom).toEqual({ google: 'intent', imdb: 'intent' });
+    expect(calls.find((c) => c.body.search_service === 'imdb')!.body.query).toBe(picked);
+    expect(out.items.length).toBeGreaterThan(0);
+
+    // A two-word request has one candidate, so the intent asks no query question.
+    const typed = await runSearch({ search: S1, decide: failingJudge.decide }, { request: 'Bun 1.3', window: 'any', sources: ['google'] });
+    expect(typed.queries).toEqual({ google: 'Bun 1.3' });
+    expect(typed.queryFrom).toEqual({ google: 'request' });
+  });
+
+  it('respects explicit window and sources, one engine per source', async () => {
     const calls = stubSearch1Api(bunRows);
     const out = await runSearch(
       { search: S1, decide: fakeDecide().decide },
@@ -144,37 +207,33 @@ describe('runSearch', () => {
     );
     expect(out.window).toBe('24h');
     expect(out.sources).toEqual(['google', 'duckduckgo', 'github']);
-    // 4 lanes; the explicit 24h window rules out reusing a speculative google call, so none is made.
-    expect(calls).toHaveLength(4);
-    const web = calls.filter((c) => ['google', 'duckduckgo'].includes(String(c.body.search_service)) && (c.body.include_sites as string[]).length === 0 && 'time_range' in c.body);
-    const gh = calls.filter((c) => (c.body.include_sites as string[])[0] === 'github.com' || c.body.search_service === 'github');
-    expect(web.map((c) => c.body.search_service).sort()).toEqual(['duckduckgo', 'google']);
-    expect(web[0]!.body).toMatchObject({ time_range: 'day', exclude_sites: [] });
-    expect(gh.map((c) => c.body.search_service).sort()).toEqual(['github', 'google']);
+    expect(calls.map((c) => c.body.search_service).sort()).toEqual(['duckduckgo', 'github', 'google']);
+    for (const c of calls) {
+      expect(c.body).toMatchObject({ time_range: 'day' });
+      expect(c.body).not.toHaveProperty('include_sites');
+      expect(c.body).not.toHaveProperty('exclude_sites');
+    }
   });
 
-  it('searches Hacker News through Google site and the native news endpoint only', async () => {
+  it('searches Hacker News through its native news endpoint only', async () => {
     const calls = stubSearch1Api(() => [{ title: 'SQLite discussion', link: 'https://news.ycombinator.com/item?id=1', snippet: 'SQLite' }]);
     const out = await runSearch(
       { search: S1, decide: fakeDecide().decide },
       { request: 'SQLite', sources: ['hackernews'], window: '30d' }
     );
-    expect(calls).toHaveLength(2);
-    expect(calls.find((c) => c.url.endsWith('/news'))!.body).toMatchObject({
-      search_service: 'hackernews', time_range: 'month', include_sites: [], exclude_sites: [],
-    });
-    expect(calls.find((c) => c.url.endsWith('/search'))!.body).toMatchObject({
-      search_service: 'google', include_sites: ['news.ycombinator.com'],
-    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toMatch(/\/news$/);
+    expect(calls[0]!.body).toEqual({ query: 'SQLite', search_service: 'hackernews', time_range: 'month', max_results: 8 });
     expect(out.sources).toEqual(['hackernews']);
-    expect(out.items[0]!.engines.sort()).toEqual(['google', 'hackernews']);
+    expect(out.items[0]!.engines).toEqual(['hackernews']);
   });
 
   it('uses the vertical engine for vertical sources', async () => {
     const calls = stubSearch1Api(bunRows);
     await runSearch({ search: S1, decide: fakeDecide().decide }, { request: 'LLM agents', sources: ['arxiv'] });
     const arxiv = calls.filter((c) => c.body.search_service === 'arxiv');
-    expect(arxiv[0]!.body).toMatchObject({ search_service: 'arxiv', include_sites: [], exclude_sites: [] });
+    expect(arxiv[0]!.body).toMatchObject({ search_service: 'arxiv' });
+    expect(arxiv[0]!.body).not.toHaveProperty('include_sites');
   });
 
   it('sends no time filter for Any time, and never to engines that reject it', async () => {
@@ -184,7 +243,6 @@ describe('runSearch', () => {
       { request: 'Oppenheimer', window: 'any', sources: ['google', 'imdb'] }
     );
     expect(calls.every((c) => !('time_range' in c.body))).toBe(true);
-    // Any time + words unchanged: the speculative google call is the google lane.
     expect(calls.filter((c) => c.body.search_service === 'google')).toHaveLength(1);
     // Any time: the stale row is kept and freshness is flat.
     expect(out.items.every((i) => i.freshness === 0.5)).toBe(true);
@@ -195,36 +253,21 @@ describe('runSearch', () => {
       { request: 'Oppenheimer', window: '7d', sources: ['google', 'imdb'] }
     );
     expect(calls.filter((c) => c.body.search_service === 'imdb').every((c) => !('time_range' in c.body))).toBe(true);
-    // The google lane carries the window; the speculative call (no window) is dropped.
-    expect(calls.filter((c) => c.body.search_service === 'google' && 'time_range' in c.body).map((c) => c.body.time_range)).toEqual(['week']);
+    expect(calls.filter((c) => c.body.search_service === 'google').map((c) => c.body.time_range)).toEqual(['week']);
   });
 
   it('keeps going when one source fails', async () => {
     stubSearch1Api((call) =>
-      (call.body.include_sites as string[])[0] === 'github.com' || call.body.search_service === 'github'
+      call.body.search_service === 'github'
         ? new Response('upstream broke', { status: 502 })
         : bunRows(call)
     );
     const judge = fakeDecide({ intent: { window: { choice: '7d', probability: 0.8 } } });
     const out = await runSearch({ search: S1, decide: judge.decide }, { request: 'Bun 1.3', sources: ['reddit', 'github'] });
-    expect(out.errors.map((e) => e.engine).sort()).toEqual(['github', 'google']);
-    expect(out.errors.every((e) => e.source === 'github' && e.message === 'upstream broke' && e.code === 'SEARCH1API_HTTP_502')).toBe(true);
+    expect(out.errors).toEqual([{ source: 'github', engine: 'github', message: 'upstream broke', code: 'SEARCH1API_HTTP_502' }]);
     expect(out.totalMs).toBeGreaterThanOrEqual(0);
     expect(out.timedOut).toBe(false);
-    expect(out.items.map((i) => i.source)).toEqual(['reddit', 'reddit']);
-  });
-
-  it('keeps the rows of a source whose other engine failed', async () => {
-    stubSearch1Api((call) => {
-      if ((call.body.include_sites as string[])[0] === 'github.com') return new Response('upstream broke', { status: 502 });
-      if (call.body.search_service === 'github') {
-        return [{ title: 'oven-sh/bun', link: 'https://github.com/oven-sh/bun', snippet: 'Bun runtime' }];
-      }
-      return bunRows(call);
-    });
-    const out = await runSearch({ search: S1, decide: fakeDecide().decide }, { request: 'Bun 1.3', sources: ['reddit', 'github'] });
-    expect(out.errors).toEqual([{ source: 'github', engine: 'google', message: 'upstream broke', code: 'SEARCH1API_HTTP_502' }]);
-    expect(out.items.find((i) => i.source === 'github')).toMatchObject({ url: 'https://github.com/oven-sh/bun', ranked: true });
+    expect(out.items.map((i) => i.source)).toEqual(['reddit']);
   });
 });
 
@@ -350,7 +393,7 @@ describe('failures are reported, not papered over', () => {
     expect(out.errors.every((e) => e.message === 'Search1API key is not configured' && e.code === 'SEARCH1API_NOT_CONFIGURED')).toBe(true);
   });
 
-  it('ends with an error event when the intent judgment fails, searching nothing further', async () => {
+  it('ends with an error event when the intent judgment fails, searching nothing', async () => {
     const calls = stubSearch1Api(bunRows);
     const judge = fakeDecide({
       intent: async () => {
@@ -361,8 +404,7 @@ describe('failures are reported, not papered over', () => {
     expect(events).toEqual([
       { type: 'error', code: 'AI_LOCAL_CONFIGURATION_NOT_CONFIGURED', message: 'Could not interpret the request: Local AI is not configured' },
     ]);
-    // Only the speculative Google call went out; no lane was started.
-    expect(calls.map((c) => c.body)).toEqual([expect.objectContaining({ search_service: 'google', query: 'Bun 1.3 news' })]);
+    expect(calls).toEqual([]);
     expect(judge.relevanceCalls()).toHaveLength(0);
   });
 

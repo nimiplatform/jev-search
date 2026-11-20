@@ -35,7 +35,7 @@ export function startSearchProvider(integration: ProviderPort, keyStore: SearchK
   }
   const settled = (async () => {
     const target = await integration.registerProvider({ integrationId: SEARCH_INTEGRATION_ID, displayName: 'Jev Search on this PC', operations: SEARCH_PROVIDER_OPERATIONS,
-      skill: 'Query only the declared Jev engines and site combinations. The key stays on this PC. AI judgments use the consumer App’s own direct Runtime client. Never automatically replay a search.' });
+      skill: 'Query only the declared Jev engines. The key stays on this PC. AI judgments use the consumer App’s own direct Runtime client. Never automatically replay a search.' });
     targetRef = target.targetRef;
     if (stopped) { await integration.unregisterProvider({ targetRef }); return; }
     while (!stopped) {

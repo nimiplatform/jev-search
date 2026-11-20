@@ -94,8 +94,8 @@ describe('the 30 s search budget', () => {
       { type: 'error', code: 'BUDGET_EXCEEDED', message: 'Timed out reading the request: the 30 s search budget ran out.' },
     ]);
     expect(judge.relevanceCalls()).toHaveLength(0);
-    // The speculative Google call is the only search, and it is cancelled with the stream.
-    expect(calls).toHaveLength(1);
+    // No engine call runs before intent succeeds.
+    expect(calls).toHaveLength(0);
   });
 
   it('fails a stalled engine at its 15 s deadline while the other lanes finish', async () => {

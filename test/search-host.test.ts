@@ -75,7 +75,7 @@ describe('search host commands', () => {
     const { events, emit } = recorder();
     await host.ask({ taskId: 'task-1', q: 'Bun', s: ['google', 'reddit'] }, emit);
     const lanes = events.filter((e): e is LaneEvent & { taskId: string } => e.type === 'lane');
-    expect(lanes).toHaveLength(3);
+    expect(lanes).toHaveLength(2);
     expect(lanes.every((l) => l.error === 'Search1API key is not configured' && l.errorCode === 'SEARCH1API_NOT_CONFIGURED')).toBe(true);
     expect(events.at(-1)!.type).toBe('done');
     expect(calls).toEqual([]);

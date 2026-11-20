@@ -14,8 +14,6 @@ export const SEARCH_PROVIDER_OPERATIONS = [
       query: { type: 'string', minLength: 1, maxLength: 300 },
       service: { type: 'string', enum: [...new Set(lanes.map(lane => lane.service))] },
       timeRange: { type: 'string', enum: ['day', 'week', 'month'] }, maxResults: { type: 'integer', minimum: 1, maximum: 8 },
-      includeSites: { type: 'array', maxItems: 1, items: { type: 'string', enum: [...new Set(lanes.flatMap(lane => lane.site ? [lane.site] : []))] } },
-      excludeSites: { type: 'array', maxItems: 0, items: { type: 'string' } },
     }, ['query', 'service'])),
     outputSchemaJson: JSON.stringify(object({ results: { type: 'array', maxItems: 128, items: object({
       title: { type: 'string', maxLength: 65536 }, link: { type: 'string', maxLength: 65536 }, snippet: { type: 'string', maxLength: 65536 },
@@ -29,10 +27,11 @@ export const SEARCH_PROVIDER_OPERATIONS = [
     effect: 'read', supportsCancel: false, retryPolicy: 'none',
   },
 ];
-/** The schema bounds fields; the provider owns valid engine/site combinations. */
+/** The schema bounds fields; the provider owns valid engine and time-filter combinations. */
 export function assertSearchLane(params: SearchParams): void {
-  if (!lanes.some(lane => lane.service === params.service && lane.site === params.includeSites?.[0]
-    && (lane.timeFilter !== false || params.timeRange === undefined))) {
-    throw Object.assign(new Error('The selected search engine and site are not supported.'), { reasonCode: 'SEARCH_LANE_INVALID' });
+  const raw = params as SearchParams & { includeSites?: unknown; excludeSites?: unknown };
+  if (raw.includeSites !== undefined || raw.excludeSites !== undefined
+    || !lanes.some(lane => lane.service === params.service && (lane.timeFilter !== false || params.timeRange === undefined))) {
+    throw Object.assign(new Error('The selected search engine is not supported.'), { reasonCode: 'SEARCH_LANE_INVALID' });
   }
 }
