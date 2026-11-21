@@ -17,6 +17,76 @@ metadata:
   summary: "Search the web in plain language. Jev Search picks sources, time ranges and search terms, then ranks the links Search1API returns, with no generated answers. AI judgments use Nimi text.decide as configured in Nimi; web search needs your own Search1API key."
   icon: public/icon-512.png
   release_notes: RELEASE_NOTES.md
+  author: Jev Search contributors
+  homepage_url: https://jev.s1.dev
+  support_url: https://github.com/nimiplatform/jev-search/issues
+  storefront:
+    category: research-learning
+    default_locale: en
+    locales:
+      en:
+        tags:
+          - Web Search
+          - Multi-Engine
+          - AI Ranking
+          - Source Filters
+          - No Generated Answers
+        highlights:
+          - title: Plain-Language Routing Across 12 Engines
+            description: Ask naturally and let Jev Search pick the time window, per-engine search terms, and sources across 12 web, developer, academic, and community engines.
+          - title: Ranked Links & Snippets, Not AI Answers
+            description: Every result is scored for relevance via Nimi text.decide and merged by URL with engine-agreement cues, sorting by Best match or Newest—never synthesized answers.
+          - title: Editable Filters & Transparent Status
+            description: Override chosen sources or time windows anytime, or click "let model decide" to reset. Failed engines and unjudged items stay clearly labeled instead of looking empty.
+          - title: OS-Sealed Key & Choice of AI Model
+            description: Your Search1API key is sealed with OS encryption in Nimi private storage on your PC and never returned to the page. Choose local or cloud models in Nimi AI settings.
+      zh:
+        display_name: Jev Search
+        summary: 用自然语言跨引擎搜索网页。Jev Search 自动挑选信息源、时间范围与各引擎检索词，并对 Search1API 返回的链接按相关性排序，不生成拼接答案。AI 判定通过 Nimi text.decide 执行；网页检索需配置你自己的 Search1API 密钥。
+        introduction: NIMI_APP.zh.md
+        tags:
+          - 多引擎搜索
+          - 自然语言检索
+          - 相关性排序
+          - 来源筛选
+          - 无生成答案
+        highlights:
+          - title: 自然语言理解，自动路由 12 大来源
+            description: 直接输入问题，自动判断时间范围、拆出适配不同引擎的检索词，并在 Google、Hacker News、Reddit、GitHub、arXiv、Wikipedia、YouTube、微信等 12 个来源中并发检索。
+          - title: 只给排序后的真实链接，不编造答案
+            description: 每条结果经 Nimi text.decide 独立判定相关性，按 URL 去重合并并显示多引擎命中与相关度百分比，支持按最佳匹配或最新发布排序。
+          - title: 筛选随时可改，失败与未判定全透明
+            description: 可手动增减来源或切换时间范围，也可一键交回模型决定。某来源失败或部分结果超时未判定时单独标明原因，绝不伪装成无结果或低相关。
+          - title: 本机加密托管密钥，模型随你配置
+            description: Search1API 密钥经操作系统加密后保存在本机 Nimi 私有存储，界面只读配置状态不回传明文；相关性判定可自由选择本机或云端 Nimi 模型。
+    media:
+      cover:
+        path: assets/storefront/cover.webp
+      gallery:
+        - id: ranked-results
+          kind: image
+          path: assets/storefront/01-ranked-results.webp
+          caption:
+            en: "Ranked search results with editable source and time chips, relevance percentages, engine agreement, and Best match / Newest sorting"
+            zh: "相关性排序结果页：展示来源与时间筛选胶囊、多引擎命中标记、相关度百分比及最佳匹配 / 最新发布排序"
+        - id: pipeline-filters
+          kind: image
+          path: assets/storefront/02-pipeline-filters-dark.webp
+          caption:
+            en: "Dark mode with expanded pipeline trace, per-engine search terms, manual 12-source picker, and one-click \"let model decide\" reset"
+            zh: "深色模式与透明检索轨迹：展开查看各引擎实际检索词与耗时，支持手动增减 12 个来源并一键恢复模型决定"
+        - id: home-routing
+          kind: image
+          path: assets/storefront/cover.webp
+          caption:
+            en: "Plain-language search home across 12 engines, previewing auto-selected sources and time windows on example queries"
+            zh: "自然语言搜索首页：覆盖 12 个搜索引擎，悬停示例即可预览自动挑选的来源与时间范围"
+        - id: settings-key
+          kind: image
+          path: assets/storefront/03-settings-key.webp
+          caption:
+            en: "Search1API key settings (OS-sealed on your PC, status-only in UI) alongside Nimi AI settings for selecting local or cloud decision models"
+            zh: "搜索密钥与 AI 设置：Search1API 密钥经本机系统加密托管且不回传明文，可随时在 Nimi AI 设置中切换判定模型"
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:1531
