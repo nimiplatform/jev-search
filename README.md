@@ -1,3 +1,9 @@
+## Upstream security update · 2026-12-03
+
+The Nimi branch incorporates [superagents-lab/jev-search `6873a03623`](https://github.com/superagents-lab/jev-search/commit/6873a03623cfee331ac3dbc7c6535ea94bc8b0d3). The upstream public Cloudflare Worker requires Turnstile verification and enforces per-address request limits. That Worker remains a separate deployment. Jev Search’s desktop and static Web builds expose no public search API. Desktop keeps the Search1API key in protected App storage. The Web client signs in through Nimi and calls the explicitly permitted PC search provider. Both use Nimi for AI judgments.
+
+The search UI reports Search1API account-credit failures together across affected sources. Refill the account with Search1API before explicitly retrying.
+
 ## Upstream sync, public Nimi pre-release upgrade and hosted Web candidate — 2026-11-20
 
 - **Upstream sync.** Three-way merged `superagents-lab/jev-search` `main` through `fbaf03674a535a7c3eeb4da5552f9564603c4e71` (from previous baseline `67027d0185a9b22eb2a178f0eb15250d12ddabe6`, preserving upstream ancestry). Adopted per-engine literal span selection (`src/lib/spans.ts`, routed through Nimi `text.decide` within the 30 s budget), dropped Google site-restricted lanes and `includeSites`/`excludeSites` across `sources.ts`, `search1api.ts`, `cache.ts` (`v3`) and the PC Integration `search.query` schema, updated website links from `www.search1api.com` to `s1.dev`, updated the filter reset label to `let model decide`, and surfaced per-source queries in `Working`. Retained fork-owned Nimi `text.decide`, OS-sealed Search1API key custody, PC Integration provider, hash-routed Electron/Web/Android carriers, and excluded upstream Cloudflare Worker, Clairic, direct multi-provider selector and SSR changelog/stars routes.

@@ -19,13 +19,16 @@ export function SourceNotices({ progress }: { progress: SourceProgress[] }) {
   if (troubled.length === 0) return null;
 
   const failures = troubled.flatMap((p) => p.failures);
-  if (failures.every((f) => f.code === NOT_CONFIGURED)) {
+  const missingKey = failures.every((f) => f.code === NOT_CONFIGURED);
+  const outOfCredit = failures.every((f) => f.code === 'SEARCH1API_HTTP_402');
+  if (missingKey || outOfCredit) {
     return (
       <p className="mt-3 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm" role="status">
         <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
         <span>
-          Search1API key is not configured, so no source could be searched. Add the key with the settings button at the top
-          of the page.
+          {missingKey
+            ? 'Search1API key is not configured. Open Search settings in Jev Search on your PC to add it.'
+            : 'The Search1API account has insufficient credit. Check the balance with Search1API, then select Search again.'}
         </span>
       </p>
     );

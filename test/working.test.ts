@@ -123,6 +123,15 @@ describe('search progress', () => {
     expect(notices).not.toContain('answered in part');
   });
 
+  it('shows an actionable account notice for engine requests rejected for insufficient credit', () => {
+    const s = state({
+      phase: 'done', intent: intent(['reddit']),
+      lanes: { 'reddit/reddit': lane('reddit', 'reddit', [], { message: 'Payment Required', code: 'SEARCH1API_HTTP_402' }) },
+    });
+    const notices = renderToStaticMarkup(createElement(SourceNotices, { progress: sourceProgress(s) }));
+    expect(notices).toContain('The Search1API account has insufficient credit.');
+  });
+
   it('reports a budget that ran out', () => {
     const s = state({ phase: 'done', totalMs: 30_000, timedOut: true, intent: intent(['google']), lanes: { 'google/google': lane('google', 'google', []) }, found: { 'google/google': 0 } });
     expect(render(s)).toContain('Done in 30.0s · the search budget ran out before everything finished');
