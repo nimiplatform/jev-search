@@ -6,7 +6,7 @@ import { sourceById } from '@/lib/sources';
 export const NOT_CONFIGURED = 'SEARCH1API_NOT_CONFIGURED';
 
 function failureList(failures: LaneFailure[]): string {
-  return failures.map((f) => `${engineLabel(f)}: ${shortMessage(f.message, 140)}`).join('; ');
+  return failures.map((f) => `${engineLabel(f)}: ${shortMessage(f.message, 140).replace(/[.]$/, '')}`).join('; ');
 }
 
 /**
@@ -42,7 +42,7 @@ export function SourceNotices({ progress }: { progress: SourceProgress[] }) {
         return (
           <li className="flex items-start gap-2 text-muted-foreground" key={p.id}>
             <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            <span className="min-w-0 wrap-anywhere">
+            <div className="min-w-0 wrap-anywhere">
               {p.status === 'failed' ? (
                 <>
                   <span className="text-foreground">{label} didn't answer</span>: {failureList(p.failures)}.
@@ -53,7 +53,11 @@ export function SourceNotices({ progress }: { progress: SourceProgress[] }) {
                   {p.found > 0 ? `Results from its other ${others} are shown.` : `Its other ${others} found nothing.`}
                 </>
               )}
-            </span>
+              <details className="mt-1 text-xs">
+                <summary className="cursor-pointer">Technical details</summary>
+                {p.failures.map(failure => <code className="block" key={failure.engine}>{failure.code}</code>)}
+              </details>
+            </div>
           </li>
         );
       })}

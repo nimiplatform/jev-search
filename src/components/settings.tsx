@@ -18,7 +18,7 @@ const STATUS_TEXT: Record<KeyStatus, string> = {
  * stores it privately; the page only ever learns whether one is configured,
  * and forgets what was typed as soon as it is saved.
  */
-export function SettingsButton() {
+export function SettingsButton({ disabled = false }: { disabled?: boolean }) {
   const transport = useSearchTransport();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<KeyStatus>('checking');
@@ -71,6 +71,7 @@ export function SettingsButton() {
       <Popover.Trigger asChild>
         <button
           aria-label="Search settings"
+          disabled={disabled}
           className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
           title="Search settings"
           type="button"

@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from '@tanstack/react-router';
+import { useNimiShell } from '@/lib/nimi-shell-context';
 import { useState } from 'react';
 import { EngineStrip, type EnginePreview } from '@/components/home-demos';
 import { SearchBox } from '@/components/search-box';
@@ -28,6 +29,8 @@ const EXAMPLES: Example[] = [
 /* design-structure: search-engine home · centered column, headline as the only voice, form as the CTA · footer=Ft2 */
 
 function Home() {
+  const { snapshot } = useNimiShell();
+  const connected = snapshot.runtime.status === 'connected';
   const [preview, setPreview] = useState<EnginePreview | null>(null);
   useDocumentTitle(APP_TITLE);
 
@@ -47,6 +50,7 @@ function Home() {
           <li key={example.q}>
             <Link
               className="inline-block min-h-11 py-2.5 text-muted-foreground hover:text-foreground hover:underline sm:min-h-10 sm:py-2"
+              disabled={!connected}
               onBlur={() => setPreview(null)}
               onFocus={() => setPreview(example)}
               onMouseEnter={() => setPreview(example)}

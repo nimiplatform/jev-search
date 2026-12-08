@@ -1,4 +1,4 @@
-import type { NimiAppSession } from '@nimiplatform/kit/core/app-session';
+import type { NimiAppSession } from '@nimiplatform/app-shell';
 import type { SearchScopeResolver } from './remote-search-transport';
 
 /** Join technical preparation for this identity; never adopt a later login. */

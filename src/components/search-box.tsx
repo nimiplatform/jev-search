@@ -1,3 +1,5 @@
+import { useNimiShell } from '@/lib/nimi-shell-context';
+import { ArrowUpIcon } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { SearchIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -25,6 +27,8 @@ export function SearchBox({
   compact?: boolean;
   autoFocus?: boolean;
 }) {
+  const { snapshot } = useNimiShell();
+  const connected = snapshot.runtime.status === 'connected';
   const [value, setValue] = useState(initial);
   const [expanded, setExpanded] = useState(false);
   const [clipped, setClipped] = useState(false);
@@ -47,7 +51,7 @@ export function SearchBox({
 
   const submit = (form: HTMLFormElement | null) => {
     const q = oneLine(value);
-    if (!q) return;
+    if (!q || !connected) return;
     form?.querySelector('textarea')?.blur();
     // A new request resets explicit filters so the judge decides again.
     navigate({ to: '/search', search: { q }, viewTransition: true });
@@ -73,7 +77,7 @@ export function SearchBox({
           autoComplete="off"
           autoFocus={autoFocus}
           className={cn(
-            'block w-full min-w-0 resize-none overflow-hidden bg-transparent pl-11 pr-4 leading-6 outline-none placeholder:text-muted-foreground',
+            'block w-full min-w-0 resize-none overflow-hidden bg-transparent pl-11 pr-14 leading-6 outline-none placeholder:text-muted-foreground',
             compact ? 'py-2 text-base md:text-sm' : 'py-3 text-base',
             !expanded && clipped && '[mask-image:linear-gradient(to_right,black_calc(100%-3.5rem),transparent_calc(100%-1rem))]'
           )}
@@ -96,6 +100,10 @@ export function SearchBox({
           value={value}
           wrap={expanded ? 'soft' : 'off'}
         />
+        <button type="submit" aria-label="Search" disabled={!connected || !value.trim()}
+          className="absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-35">
+          <ArrowUpIcon aria-hidden className="size-4" />
+        </button>
       </div>
     </form>
   );

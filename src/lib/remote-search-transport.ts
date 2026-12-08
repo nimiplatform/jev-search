@@ -27,6 +27,9 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 function assertCompleted(call: NimiIntegrationCall) {
+  if (call.status === 'failed' && call.errorCode === 'PROVIDER_FAILED') {
+    throw failure(call.errorCode, 'The PC search service could not complete this request. Check the source and your Search1API account in Jev Search on your PC.');
+  }
   if (call.status !== 'completed') throw failure(call.errorCode || `SEARCH_${call.status.toUpperCase()}`,
     call.status === 'unconfirmed' ? 'The PC could not confirm this engine query. Received results are kept; no search is replayed.'
       : `The PC engine query ${call.status}. Received results are kept.`);

@@ -24,8 +24,12 @@ export type ScenarioExecute = (
   options?: NimiLocalAppScenarioExecuteOptions
 ) => Promise<NimiLocalAppScenarioExecuteResult>;
 
-export function createNimiDecide(execute: ScenarioExecute): DecideFn {
-  return async (spec, options) => flattenDecision(await execute(spec, options));
+export const DECIDE_SLOT_ID = 'main';
+
+export function createNimiDecide(execute: ScenarioExecute, slotId = DECIDE_SLOT_ID): DecideFn {
+  return async (spec, options) => flattenDecision(
+    await execute(spec, { ...options, selection: { slotId } })
+  );
 }
 
 /** `{ output: { type, answers }, traceId }` as `{ type, answers, traceId }`, answers copied as returned. */

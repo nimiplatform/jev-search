@@ -13,7 +13,7 @@ import {
   type TaskEvent,
 } from './search-protocol';
 
-/** `invoke` and `listenShell` from `@nimiplatform/kit/shell/renderer/bridge`. */
+/** `invokeBridge` and `listenShell` from `@nimiplatform/app-shell/runtime`. */
 export interface ShellBridge {
   /** Prepares only the technical session before a new explicit operation. */
   prepareSession(signal?: AbortSignal): Promise<void>;

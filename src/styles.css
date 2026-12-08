@@ -1,10 +1,5 @@
 @import "tailwindcss";
-@import '@nimiplatform/kit/ui/styles.css';
-@import '@nimiplatform/kit/ui/themes/light.css';
-@import '@nimiplatform/kit/ui/themes/nimi-accent.css';
-@import '@nimiplatform/kit/auth/styles.css';
 @import "tw-animate-css";
-@source "../node_modules/@nimiplatform/kit/dist/**/*.{js,mjs}";
 
 @custom-variant dark (&:is(.dark *));
 

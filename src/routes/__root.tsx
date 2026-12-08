@@ -1,9 +1,4 @@
 import { Link, Outlet, createRootRoute, useRouterState } from '@tanstack/react-router';
-import { RepositoryLink } from '@/components/repository-link';
-import { SettingsButton } from '@/components/settings';
-import { SourceIcon } from '@/components/source-icon';
-import { SponsorLink } from '@/components/sponsor-link';
-import { ThemeToggle } from '@/components/theme-toggle';
 import { cn } from '@/lib/utils';
 
 export const Route = createRootRoute({
@@ -28,48 +23,10 @@ function RootLayout() {
 
   return (
     <>
-      {isHome && (
-        <div className="flex items-center justify-end gap-1 px-4 pt-2 sm:px-6">
-          <SettingsButton />
-          <ThemeToggle />
-          <RepositoryLink />
-          <SponsorLink />
-        </div>
-      )}
       <div className="flex flex-1 flex-col">
         <Outlet />
       </div>
-      {/* Two things with different jobs: where to go next (content, above the
-          rule, home only: results are where to go next on the search page)
-          and who did what to the query (one credit line, below it). */}
       <footer className="text-xs text-muted-foreground">
-        {isHome && (
-          <nav
-            aria-label="Jev community"
-            className="mx-auto flex max-w-5xl items-center justify-center gap-x-6 px-4 pb-2 text-sm"
-          >
-            <a
-              className="inline-flex min-h-11 items-center gap-1.5 text-foreground/80 hover:text-primary-text hover:underline"
-              href="https://github.com/fatwang2/awesome-jev"
-              rel="noreferrer"
-              target="_blank"
-              title="Projects built with Jev"
-            >
-              <SourceIcon className="size-3.5" id="github" />
-              Showcase
-            </a>
-            <a
-              className="inline-flex min-h-11 items-center gap-1.5 text-foreground/80 hover:text-primary-text hover:underline"
-              href="https://www.reddit.com/r/typesafe_jev/"
-              rel="noreferrer"
-              target="_blank"
-              title="r/typesafe_jev on Reddit"
-            >
-              <SourceIcon className="size-3.5" id="reddit" />
-              Community
-            </a>
-          </nav>
-        )}
         <div className="border-t">
           <p className={cn('mx-auto max-w-5xl px-4 py-4 leading-relaxed', isHome && 'text-center')}>
             <span className="block sm:inline">

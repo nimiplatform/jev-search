@@ -1,14 +1,11 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { RotateCwIcon, SquareIcon } from 'lucide-react';
+import { useNimiShell } from '@/lib/nimi-shell-context';
 import { useMemo } from 'react';
 import { Filters } from '@/components/filters';
 import { SourceNotices } from '@/components/notices';
-import { RepositoryLink } from '@/components/repository-link';
 import { Results, type SearchFailure } from '@/components/results';
 import { SearchBox } from '@/components/search-box';
-import { SettingsButton } from '@/components/settings';
-import { SponsorLink } from '@/components/sponsor-link';
-import { ThemeToggle } from '@/components/theme-toggle';
 import { Wordmark } from '@/components/wordmark';
 import { Working } from '@/components/working';
 import { isRunning } from '@/lib/ask-session';
@@ -52,12 +49,6 @@ function Header({ q }: { q: string }) {
         <div className="order-last w-full min-w-0 max-w-2xl sm:order-none sm:flex-1">
           <SearchBox initial={q} compact key={q} />
         </div>
-        <div className="ml-auto flex items-center gap-1">
-          <SettingsButton />
-          <ThemeToggle />
-          <RepositoryLink />
-          <SponsorLink />
-        </div>
       </div>
     </header>
   );
@@ -76,6 +67,8 @@ function SearchPage() {
   const params = Route.useSearch();
   const navigate = useNavigate({ from: '/search' });
   const explicitSources = parseSources(params.s);
+  const { shell, snapshot } = useNimiShell();
+  const connected = snapshot.runtime.status === 'connected';
   const { state, stop, searchAgain } = useAsk({ q: params.q, w: params.w, s: explicitSources });
   useDocumentTitle(params.q.trim() ? `${params.q} · Jev Search` : APP_TITLE);
 
@@ -111,6 +104,7 @@ function SearchPage() {
       <button
         aria-label="Search again"
         className={pill}
+        disabled={!connected}
         onClick={searchAgain}
         title="Run this search again as a new search"
         type="button"
@@ -134,7 +128,16 @@ function SearchPage() {
               {state.error?.message}
               {state.error?.code && <span className="font-mono text-xs"> ({state.error.code})</span>}
             </p>
-            <button className={`${pill} mt-3`} onClick={searchAgain} type="button">
+            {state.error?.code?.includes('CONFIG') && (
+              <button
+                className={`${pill} mt-3 mr-2`}
+                onClick={() => shell?.openModelDrawer('main')}
+                type="button"
+              >
+                Choose a decision model
+              </button>
+            )}
+            <button className={`${pill} mt-3`} disabled={!connected} onClick={searchAgain} type="button">
               <RotateCwIcon aria-hidden className="size-3" />
               Search again
             </button>
@@ -144,14 +147,14 @@ function SearchPage() {
         {params.q.trim() && (state.phase !== 'error' || state.intent) && (
           <div className="max-w-3xl">
             <div className="min-w-0">
-              <Filters
+              <fieldset disabled={!connected} aria-label="Search filters"><Filters
                 state={state}
                 explicitWindow={params.w}
                 explicitSources={explicitSources}
                 onWindow={setWindow}
                 onSources={setSources}
                 onReset={resetFilters}
-              />
+              /></fieldset>
               <Working
                 state={state}
                 actions={
