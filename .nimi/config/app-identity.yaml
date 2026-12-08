@@ -1,8 +1,0 @@
-app_id: io.github.nimiplatform.jev-search
-display_name: Jev Search
-version: 0.1.3
-npm_package_name: jev-search
-cargo_package_name: jev-search-shell
-tauri_identifier: ai.nimi.apps.io.github.nimiplatform.jev-search
-package_author: Jev Search contributors
-identity_role: scaffold-generated-authoring-input

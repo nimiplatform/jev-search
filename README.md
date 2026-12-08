@@ -2,7 +2,9 @@
 
 The Nimi branch incorporates [superagents-lab/jev-search `6873a03623`](https://github.com/superagents-lab/jev-search/commit/6873a03623cfee331ac3dbc7c6535ea94bc8b0d3). The upstream public Cloudflare Worker requires Turnstile verification and enforces per-address request limits. That Worker remains a separate deployment. Jev Search’s desktop and static Web builds expose no public search API. Desktop keeps the Search1API key in protected App storage. The Web client signs in through Nimi and calls the explicitly permitted PC search provider. Both use Nimi for AI judgments.
 
-The search UI reports Search1API account-credit failures together across affected sources. Refill the account with Search1API before explicitly retrying.
+The Web development entry is `pnpm exec nimi-app dev --platform web`. Keep the desktop Jev Search provider open for its two permitted operations. In the Web app, sign in to Nimi and open AI settings to choose the decision model. A suspended connection keeps the current question editable. The browser returns to a fresh search when a new document or login starts. Search results stay in the current view.
+
+On 2026-12-03, the browser and desktop both selected arXiv and the past 24 hours for “New papers on speculative decoding.” The desktop search service declined the query for insufficient credit. Web received the Runtime's public provider failure. Use the PC app for the account-specific diagnosis. Search1API previously returned HTTP 402 with zero credits available. This batch will make no further credit checks or search retries, so real result links, relevance ranking and storefront acceptance remain unverified.
 
 ## Upstream sync, public Nimi pre-release upgrade and hosted Web candidate — 2026-11-20
 
