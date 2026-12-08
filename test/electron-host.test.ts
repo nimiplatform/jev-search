@@ -56,7 +56,7 @@ describe('Nimi text.decide adapter', () => {
     expect(probability).toBe(0.8);
     const [spec, options] = execute.mock.calls[0]!;
     expect(spec).toMatchObject({ type: 'text-decide', questions: [{ id: 'relevant', kind: 'boolean' }] });
-    expect(options).toEqual({ signal: controller.signal, timeoutMs: 1234 });
+    expect(options).toEqual({ signal: controller.signal, timeoutMs: 1234, selection: { slotId: 'main' } });
   });
 
   it('keeps every choice probability as returned', async () => {

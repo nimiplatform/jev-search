@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { NimiAppSession, NimiAppSessionSnapshot } from '@nimiplatform/kit/core/app-session';
+import type { NimiAppSession, NimiAppSessionSnapshot } from '@nimiplatform/app-shell';
 import type { NimiAppRuntimeClient } from '@nimiplatform/sdk/app';
 import { createSearchScopeResolver } from '../src/lib/session-search-scope';
 
@@ -7,7 +7,7 @@ function session() {
   const identity = new AbortController(); const runtime = new AbortController();
   const client = { integration: {} } as NimiAppRuntimeClient;
   let snapshot: NimiAppSessionSnapshot = { identity: { status: 'signed-in', user: null, viewKey: 'account-1', signal: identity.signal },
-    runtime: { status: 'connecting' }, busy: 'none', issue: null, pendingRevocation: false };
+    runtime: { status: 'connecting' }, busy: 'none', issue: null, pendingRevocation: false, webView: null };
   const listeners = new Set<() => void>();
   const port = { getSnapshot: () => snapshot, subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     connectRuntime: vi.fn(async () => {}) } as unknown as NimiAppSession;

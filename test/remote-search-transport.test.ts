@@ -72,3 +72,16 @@ it('permission rejection occurs before engine work or AI execution', async () =>
   await expect(transport.ask({ taskId: 'ui', q: 'Bun' }, () => {}, new AbortController().signal)).rejects.toMatchObject({ reasonCode: 'SEARCH_PERMISSION_REQUIRED' });
   expect(api.invoke).not.toHaveBeenCalled(); expect(execute).not.toHaveBeenCalled();
 });
+
+it('preserves a failed PC provider call and directs the user to its account settings', async () => {
+  const { api, transport } = setup();
+  const original = vi.mocked(api.invoke).getMockImplementation()!;
+  vi.mocked(api.invoke).mockImplementation(async input => input.operation === SEARCH_OPERATIONS.query
+    ? { ...call(input.operation, 'failed'), errorCode: 'PROVIDER_FAILED' }
+    : original(input));
+  const events: TaskEvent[] = [];
+  await transport.ask({ taskId: 'ui', q: 'Bun', s: ['google'] }, event => events.push(event), new AbortController().signal);
+  expect(events.find(event => event.type === 'lane')).toMatchObject({
+    errorCode: 'PROVIDER_FAILED', error: expect.stringContaining('on your PC'), items: [],
+  });
+});
