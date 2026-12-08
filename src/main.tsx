@@ -7,28 +7,20 @@ import {
 import { mountJevSearch } from './app';
 import { createShellSearchTransport } from './lib/shell-transport';
 
-const DESKTOP_BOOTSTRAP: NimiShellBootstrap = {
-  appId: 'io.github.nimiplatform.jev-search',
-  displayName: 'Jev Search',
-  surfaceTone: 'auto',
-  accessMode: 'auth-required',
-  carrier: 'native',
-  aiSlots: [
-    {
-      slotId: 'main',
-      capabilityContract: 'text.decide',
-      label: 'Decision Model',
-      description: 'Choose search sources, time ranges, per-engine search terms, and rank returned links.',
-      required: true,
-    },
-  ],
-};
+function resolveDesktopShellBootstrap(): NimiShellBootstrap {
+  const projected =
+    typeof __NIMI_APP_SHELL_BOOTSTRAP__ !== 'undefined' ? __NIMI_APP_SHELL_BOOTSTRAP__ : undefined;
+  if (!projected) {
+    throw new Error('Missing build-time __NIMI_APP_SHELL_BOOTSTRAP__ projected from nimi.app.yaml.');
+  }
+  return { ...projected, carrier: projected.carrier ?? 'native' };
+}
 
 if (!document.getElementById('nimi-shell-bootstrap')) {
   const script = document.createElement('script');
   script.id = 'nimi-shell-bootstrap';
   script.type = 'application/json';
-  script.textContent = JSON.stringify(DESKTOP_BOOTSTRAP);
+  script.textContent = JSON.stringify(resolveDesktopShellBootstrap());
   (document.head ?? document.documentElement).appendChild(script);
 }
 const shell = ensureNimiShellMounted(document);

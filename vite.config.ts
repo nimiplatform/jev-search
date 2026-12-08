@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import viteReact from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin, type UserConfig } from 'vite';
+import { parseAppManifestV2, projectShellBootstrapFromManifest } from '@nimiplatform/app-tools/vite';
 import { themeScript } from './src/lib/theme-script';
 
 /** Sets the colour scheme before the first paint, from the same script the tests run. */
@@ -12,7 +15,15 @@ function themeBeforePaint(): Plugin {
   };
 }
 
-export default defineConfig({
+const manifestPath = path.resolve(import.meta.dirname, 'nimi.app.yaml');
+
+export function projectJevSearchShellBootstrap(carrier: 'native' | 'mobile') {
+  return projectShellBootstrapFromManifest(parseAppManifestV2(readFileSync(manifestPath, 'utf8')), {
+    carrier,
+  });
+}
+
+export const sharedConfig: UserConfig = {
   // The packaged Host loads dist/index.html from a file URL, so asset URLs stay relative.
   base: './',
   cacheDir: '.nimi/local/vite-desktop',
@@ -27,4 +38,11 @@ export default defineConfig({
     themeBeforePaint(),
   ],
   resolve: { tsconfigPaths: true },
+};
+
+export default defineConfig({
+  ...sharedConfig,
+  define: {
+    __NIMI_APP_SHELL_BOOTSTRAP__: JSON.stringify(projectJevSearchShellBootstrap('native')),
+  },
 });

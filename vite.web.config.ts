@@ -1,9 +1,9 @@
 import { defineConfig, loadEnv, mergeConfig } from 'vite';
 import { nimiAppVitePlugin } from '@nimiplatform/app-tools/vite';
-import base from './vite.config';
+import { sharedConfig } from './vite.config';
 
 export default defineConfig(({ mode }) =>
-  mergeConfig(base, {
+  mergeConfig(sharedConfig, {
     cacheDir: 'node_modules/.vite/jev-search-web',
     plugins: [
       nimiAppVitePlugin({
