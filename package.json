@@ -34,9 +34,9 @@
     "dev:mobile": "nimi-app dev --platform mobile"
   },
   "dependencies": {
-    "@nimiplatform/app-shell": "^0.24.0-rc.32",
-    "@nimiplatform/kit": "^0.24.0-rc.32",
-    "@nimiplatform/sdk": "^0.24.0-rc.20",
+    "@nimiplatform/app-shell": "^0.25.0-rc.1",
+    "@nimiplatform/kit": "^0.25.0-rc.2",
+    "@nimiplatform/sdk": "^0.25.0-rc.1",
     "@tanstack/react-router": "1.170.18",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -54,7 +54,7 @@
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
-    "@nimiplatform/app-tools": "^0.16.0-rc.37",
+    "@nimiplatform/app-tools": "^0.16.0-rc.43",
     "@nimiplatform/nimi-coding": "0.7.1",
     "@tailwindcss/vite": "^4.1.13",
     "@tanstack/router-cli": "1.167.19",
@@ -63,7 +63,7 @@
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.3",
-    "electron": "^45.4.1",
+    "electron": "45.7.0",
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.1.13",
     "tw-animate-css": "^1.3.8",
@@ -74,9 +74,9 @@
     "@capacitor/cli": "8.6.0"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=24.24.0 <25.0.0"
   },
-  "packageManager": "pnpm@10.34.7",
+  "packageManager": "pnpm@10.34.9",
   "license": "MIT",
   "homepage": "https://jev.s1.dev",
   "repository": {

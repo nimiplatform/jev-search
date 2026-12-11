@@ -50,5 +50,8 @@ function copyAnswer(answer: NimiLocalAppTextDecisionAnswer): DecisionAnswer {
       probabilities: answer.probabilities.map(({ candidateId, probability }) => ({ candidateId, probability })),
     };
   }
+  if (answer.kind === 'score') {
+    throw new DecisionAnswerError('Unexpected score answer to a choice or boolean question');
+  }
   return { questionId: answer.questionId, kind: answer.kind, trueProbability: answer.trueProbability };
 }
