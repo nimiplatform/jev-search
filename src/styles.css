@@ -5,12 +5,7 @@
 
 #app { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
 body { background: var(--background); color: var(--foreground); }
-.jev-access > main { width: 100%; margin: 0 auto; }
 main article a[href] { overflow-wrap: anywhere; }
-.jev-account-controls span { overflow-wrap: anywhere; }
-@media (max-width: 640px) {
-  .jev-access button, .jev-account-header button, .jev-account-controls button { min-height: 44px; }
-}
 
 :root {
   color-scheme: light;

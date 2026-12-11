@@ -5,6 +5,8 @@ import { useMemo } from 'react';
 import { Filters } from '@/components/filters';
 import { SourceNotices } from '@/components/notices';
 import { Results, type SearchFailure } from '@/components/results';
+import { SettingsButton } from '@/components/settings';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { SearchBox } from '@/components/search-box';
 import { Wordmark } from '@/components/wordmark';
 import { Working } from '@/components/working';
@@ -41,13 +43,17 @@ export const Route = createFileRoute('/search')({
   component: SearchPage,
 });
 
-function Header({ q }: { q: string }) {
+function Header({ q, connected }: { q: string; connected: boolean }) {
   return (
     <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
       <div className="relative mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
         <Wordmark size="sm" />
         <div className="order-last w-full min-w-0 max-w-2xl sm:order-none sm:flex-1">
           <SearchBox initial={q} compact key={q} />
+        </div>
+        <div className="ml-auto flex gap-1">
+          <SettingsButton disabled={!connected} />
+          <ThemeToggle />
         </div>
       </div>
     </header>
@@ -117,7 +123,7 @@ function SearchPage() {
 
   return (
     <>
-      <Header q={params.q} />
+      <Header q={params.q} connected={connected} />
       <main className="mx-auto w-full max-w-5xl px-4 py-4">
         {!params.q.trim() && <p className="text-muted-foreground">Type something to search.</p>}
 

@@ -7,8 +7,6 @@ import type { SearchScopeResolver } from './lib/remote-search-transport';
 import { createSearchScopeResolver } from './lib/session-search-scope';
 import { SearchTransportContext } from './lib/transport-context';
 import { getRouter } from './router';
-import { SettingsButton } from './components/settings';
-import { ThemeToggle } from './components/theme-toggle';
 import './styles.css';
 
 type TransportFactory = (scope: SearchScopeResolver) => SearchTransport;
@@ -31,19 +29,10 @@ function SearchWorkspace({ createTransport, web }: ShellProps) {
   const connected = snapshot.runtime.status === 'connected';
   return (
     <SearchTransportContext.Provider value={workspace.transport}>
-      <header className="jev-account-header flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
-        <strong className="text-sm">Jev Search</strong>
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-          <SettingsButton disabled={!connected} />
-          <ThemeToggle />
-          <nimi-model-pill slot-id="main" />
-          <nimi-status-pill variant="pill" align="end" />
-        </div>
-      </header>
       {web && !connected && (
         <p role="status" className="border-b px-4 py-2 text-sm">
           {snapshot.runtime.status === 'disconnected'
-            ? 'Your draft is here. Open the connection menu to reconnect your PC.'
+            ? 'Use the Nimi button at the edge of the window to reconnect to your PC.'
             : 'Your PC is reconnecting. You can keep editing your question.'}
         </p>
       )}

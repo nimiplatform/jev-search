@@ -26,8 +26,6 @@ const EXAMPLES: Example[] = [
   { q: 'New papers on speculative decoding', window: '30d', sources: ['arxiv', 'google'] },
 ];
 
-/* design-structure: search-engine home · centered column, headline as the only voice, form as the CTA · footer=Ft2 */
-
 function Home() {
   const { snapshot } = useNimiShell();
   const connected = snapshot.runtime.status === 'connected';
@@ -40,7 +38,7 @@ function Home() {
         Jev <span className="text-primary">Search</span>
       </h1>
       <p className="mt-3 text-center text-[15px] text-muted-foreground sm:mt-4 sm:text-lg">
-        Picks where to search. Ranks what comes back.
+        Search across 12 sources and compare the original links.
       </p>
       <div className="mt-7 w-full sm:mt-8">
         <SearchBox />
