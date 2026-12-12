@@ -37,6 +37,10 @@ it('runs the same pipeline with PC engine queries and direct Runtime judgments',
   expect(vi.mocked(api.invoke).mock.calls.filter(([input]) => input.operation === SEARCH_OPERATIONS.query)).toHaveLength(1);
   expect(api.cancelCall).not.toHaveBeenCalled();
   expect(transport.setKey).toBeUndefined();
+  expect(execute).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'text-decide' }),
+    expect.objectContaining({ selection: { slotId: 'main' } }),
+  );
   expect(await transport.status()).toEqual({ search1apiConfigured: true });
 });
 it('retains an unconfirmed engine outcome as a failed lane, never fabricated results', async () => {

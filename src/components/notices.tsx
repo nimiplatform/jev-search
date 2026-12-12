@@ -1,9 +1,34 @@
 import { TriangleAlertIcon } from 'lucide-react';
-import { shortMessage } from '@/lib/failure';
+import { createElement } from 'react';
+import { shortMessage, type Failure } from '@/lib/failure';
+import { DECIDE_SLOT_ID } from '@/lib/nimi-decide';
 import { engineLabel, type LaneFailure, type SourceProgress } from '@/lib/progress';
 import { sourceById } from '@/lib/sources';
 
 export const NOT_CONFIGURED = 'SEARCH1API_NOT_CONFIGURED';
+
+export function SearchErrorNotice({ error }: { error: Failure }) {
+  if (error.code === NOT_CONFIGURED) {
+    return (
+      <>
+        <p className="font-medium">Set up web search</p>
+        <p className="mt-1 text-muted-foreground">
+          Open Search settings on your PC and save a Search1API key. Then run this search again.
+        </p>
+      </>
+    );
+  }
+  const modelError = /^ai[-_](config|local[-_]configuration|model)[-_]/i.test(error.code);
+  return (
+    <>
+      <p className="font-medium">Search failed</p>
+      <p className="mt-1 text-muted-foreground wrap-anywhere">{error.message || error.code}</p>
+      {modelError && (
+        <div className="mt-3">{createElement('nimi-model-pill', { 'slot-id': DECIDE_SLOT_ID })}</div>
+      )}
+    </>
+  );
+}
 
 function failureList(failures: LaneFailure[]): string {
   return failures.map((f) => `${engineLabel(f)}: ${shortMessage(f.message, 140).replace(/[.]$/, '')}`).join('; ');

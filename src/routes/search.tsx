@@ -3,7 +3,7 @@ import { RotateCwIcon, SquareIcon } from 'lucide-react';
 import { useNimiShell } from '@/lib/nimi-shell-context';
 import { useMemo } from 'react';
 import { Filters } from '@/components/filters';
-import { NOT_CONFIGURED, SourceNotices } from '@/components/notices';
+import { SearchErrorNotice, SourceNotices } from '@/components/notices';
 import { Results, type SearchFailure } from '@/components/results';
 import { SettingsButton } from '@/components/settings';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -73,7 +73,7 @@ function SearchPage() {
   const params = Route.useSearch();
   const navigate = useNavigate({ from: '/search' });
   const explicitSources = parseSources(params.s);
-  const { shell, snapshot } = useNimiShell();
+  const { snapshot } = useNimiShell();
   const connected = snapshot.runtime.status === 'connected';
   const { state, stop, searchAgain } = useAsk({ q: params.q, w: params.w, s: explicitSources });
   useDocumentTitle(params.q.trim() ? `${params.q} · Jev Search` : APP_TITLE);
@@ -83,7 +83,6 @@ function SearchPage() {
   const clusters = useMemo(() => clusterInOrder(ordered), [ordered]);
   const progress = useMemo(() => sourceProgress(state), [state]);
   const running = isRunning(state);
-  const needsSearchKey = state.error?.code === NOT_CONFIGURED;
 
   const setWindow = (w: WindowId | undefined) =>
     navigate({ search: (prev) => ({ ...prev, w }) });
@@ -130,19 +129,7 @@ function SearchPage() {
 
         {params.q.trim() && state.phase === 'error' && (
           <div className="max-w-3xl rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm" role="alert">
-            <p className="font-medium">{needsSearchKey ? 'Set up web search' : 'Search failed'}</p>
-            <p className="mt-1 text-muted-foreground wrap-anywhere">
-              {needsSearchKey ? 'Open Search settings (the key icon) on your PC and save a Search1API key. Then run this search again.' : state.error?.message || state.error?.code}
-            </p>
-            {!needsSearchKey && state.error?.code?.includes('CONFIG') && (
-              <button
-                className={`${pill} mt-3 mr-2`}
-                onClick={() => shell?.openModelDrawer('main')}
-                type="button"
-              >
-                Choose a decision model
-              </button>
-            )}
+            {state.error && <SearchErrorNotice error={state.error} />}
             <button className={`${pill} mt-3`} disabled={!connected} onClick={searchAgain} type="button">
               <RotateCwIcon aria-hidden className="size-3" />
               Search again

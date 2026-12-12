@@ -5,6 +5,7 @@ import { THEME_SURFACE } from '@/lib/theme-script';
 export { THEME_SURFACE, themeScript } from '@/lib/theme-script';
 
 export function paintThemeColor(dark: boolean) {
+  document.documentElement.dataset.nimiScheme = dark ? 'dark' : 'light';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', dark ? THEME_SURFACE.dark : THEME_SURFACE.light);
 }

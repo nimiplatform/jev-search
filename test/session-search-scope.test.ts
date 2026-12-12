@@ -3,6 +3,8 @@ import type { NimiAppSession, NimiAppSessionSnapshot } from '@nimiplatform/app-s
 import type { NimiAppRuntimeClient } from '@nimiplatform/sdk/app';
 import { createSearchScopeResolver } from '../src/lib/session-search-scope';
 
+const features = { modelSettings: true, localAgents: false, agentManagement: false };
+
 function session() {
   const identity = new AbortController(); const runtime = new AbortController();
   const client = { integration: {} } as NimiAppRuntimeClient;
@@ -19,7 +21,7 @@ it('joins an already pending technical connection even when connectRuntime retur
   const result = s.resolve().then(scope => { ready(); return scope; });
   await Promise.resolve(); await Promise.resolve();
   expect(ready).not.toHaveBeenCalled();
-  s.publish({ runtime: { status: 'connected', scope: { client: s.client, signal: s.runtime.signal, viewKey: 'runtime-1' } } });
+  s.publish({ runtime: { status: 'connected', scope: { features, client: s.client, signal: s.runtime.signal, viewKey: 'runtime-1' } } });
   expect(await result).toEqual({ integration: s.client.integration, ai: s.client.ai, signal: s.runtime.signal });
   expect(s.listeners.size).toBe(0);
 });
@@ -27,7 +29,7 @@ it('refuses a replacement account instead of adopting its connected Runtime', as
   const s = session(); const result = s.resolve();
   const rejected = expect(result).rejects.toMatchObject({ name: 'AbortError' });
   s.publish({ identity: { status: 'signed-in', user: null, viewKey: 'account-2', signal: new AbortController().signal },
-    runtime: { status: 'connected', scope: { client: s.client, signal: s.runtime.signal, viewKey: 'runtime-2' } } });
+    runtime: { status: 'connected', scope: { features, client: s.client, signal: s.runtime.signal, viewKey: 'runtime-2' } } });
   await rejected;
   expect(s.listeners.size).toBe(0);
 });

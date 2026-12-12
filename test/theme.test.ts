@@ -37,6 +37,7 @@ describe('theme before first paint', () => {
     });
     expect(classes.has('dark')).toBe(dark);
     expect(root.dataset.theme).toBe(preference);
+    expect(root.dataset.nimiScheme).toBe(dark ? 'dark' : 'light');
   });
 
   it('paints the status bar to match the resolved surface', () => {
@@ -71,10 +72,13 @@ describe('theme before first paint', () => {
 describe('theme-color after interaction', () => {
   it('writes the matching surface onto the existing meta tag', () => {
     const meta = { setAttribute: vi.fn() };
-    vi.stubGlobal('document', { querySelector: () => meta });
+    const dataset: Record<string, string> = {};
+    vi.stubGlobal('document', { documentElement: { dataset }, querySelector: () => meta });
     paintThemeColor(true);
+    expect(dataset.nimiScheme).toBe('dark');
     expect(meta.setAttribute).toHaveBeenCalledWith('content', THEME_SURFACE.dark);
     paintThemeColor(false);
+    expect(dataset.nimiScheme).toBe('light');
     expect(meta.setAttribute).toHaveBeenCalledWith('content', THEME_SURFACE.light);
     vi.unstubAllGlobals();
   });
