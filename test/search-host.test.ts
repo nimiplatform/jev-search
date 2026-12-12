@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSearchHost } from '../host/search-host';
 import { memoryCache } from '@/lib/cache';
 import type { LaneEvent } from '@/lib/pipeline';
-import { SEARCH_COMMANDS, type TaskEvent } from '@/lib/search-protocol';
+import { SEARCH_COMMANDS, type AskCommand, type TaskEvent } from '@/lib/search-protocol';
 import { fakeDecide, memoryKeyStore, stubSearch1Api, untilAborted, type SearchCall } from './support/fakes';
 
 afterEach(() => {
@@ -69,15 +69,19 @@ describe('search host commands', () => {
     await first;
   });
 
-  it('when no key is configured, fails every lane with that reason and fetches nothing', async () => {
+  it('requires Search1API before asking a model to plan an automatic or filtered search', async () => {
     const calls = stubSearch1Api(rows);
-    const host = createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore() });
-    const { events, emit } = recorder();
-    await host.ask({ taskId: 'task-1', q: 'Bun', s: ['google', 'reddit'] }, emit);
-    const lanes = events.filter((e): e is LaneEvent & { taskId: string } => e.type === 'lane');
-    expect(lanes).toHaveLength(2);
-    expect(lanes.every((l) => l.error === 'Search1API key is not configured' && l.errorCode === 'SEARCH1API_NOT_CONFIGURED')).toBe(true);
-    expect(events.at(-1)!.type).toBe('done');
+    const { decide } = fakeDecide();
+    const host = createSearchHost({ decide, keyStore: memoryKeyStore() });
+    const filters: AskCommand['s'][] = [undefined, ['google', 'reddit']];
+    for (const sources of filters) {
+      const { events, emit } = recorder();
+      await host.ask({ taskId: 'task-1', q: 'Bun', s: sources }, emit);
+      expect(events).toEqual([
+        { type: 'error', taskId: 'task-1', message: 'Search1API key is not configured', code: 'SEARCH1API_NOT_CONFIGURED' },
+      ]);
+    }
+    expect(decide).not.toHaveBeenCalled();
     expect(calls).toEqual([]);
   });
 

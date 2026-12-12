@@ -26,7 +26,7 @@ import {
   type TaskEvent,
 } from '../src/lib/search-protocol';
 import { validateAskRequest } from '../src/lib/validate';
-import { search } from '../src/lib/search1api';
+import { search, Search1ApiNotConfiguredError } from '../src/lib/search1api';
 
 export interface SearchKeyStore {
   get(): Promise<string | undefined>;
@@ -129,8 +129,9 @@ export function createSearchHost(deps: SearchHostDeps): SearchHost {
         }
         const apiKey = await storedKey();
         if (controller.signal.aborted) return;
+        if (!apiKey) throw new Search1ApiNotConfiguredError();
         const stream = askStream(
-          { search: apiKey ? (params, signal) => search({ apiKey }, params, signal) : undefined, decide: deps.decide, cache, now: deps.now },
+          { search: (params, signal) => search({ apiKey }, params, signal), decide: deps.decide, cache, now: deps.now },
           { request: request.q, window: request.w, sources: request.s },
           { signal: controller.signal, budgetMs: OVERALL_BUDGET_MS }
         );
