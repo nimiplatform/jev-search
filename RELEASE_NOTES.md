@@ -3,7 +3,9 @@
 ## 0.1.3
 
 - Syncs upstream Jev Search through `fbaf036`: selects per-engine literal query spans through Nimi `text.decide`, queries Hacker News, Reddit and GitHub directly through their dedicated engines without Google site lanes, and updates Search1API links to `s1.dev`.
-- Upgrades to published Nimi App Tools `0.16.0-rc.12`, SDK `0.24.0-rc.10`, Kit `0.24.0-rc.16` and Electron 45.
+- Uses Nimi Center to choose the decision model. Search settings keep the Search1API key on your PC and preserve the query when a key needs attention.
+- Gives retrieval and ranking time to finish after a slow decision model start, without sending the same query twice.
+- Uses the published Nimi SDK, App Shell and Kit 0.26.0, App Tools 0.17.0 and Electron 45.7.0.
 - Adds PC Integration provider support (`search.query`, `search.status`) while keeping the encrypted Search1API key on the PC, and prepares the static hosted Web candidate (`public_slug: jev-search`).
 - Adds bilingual (`en` / `zh`) storefront metadata, user introductions (`NIMI_APP.md` and `NIMI_APP.zh.md`), highlights, and static UI screenshots for Nimi Home and the App catalog.
 

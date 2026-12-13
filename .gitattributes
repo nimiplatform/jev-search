@@ -12,3 +12,4 @@ NIMI_APP.zh.md text eol=lf
 NIMI_APP.zh-CN.md text eol=lf
 RELEASE_NOTES.md text eol=lf
 nimi.app.yaml text eol=lf
+NIMI_APP.*.md text eol=lf
