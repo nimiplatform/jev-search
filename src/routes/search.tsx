@@ -1,9 +1,10 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { RotateCwIcon, SquareIcon } from 'lucide-react';
 import { useNimiShell } from '@/lib/nimi-shell-context';
-import { useMemo } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useSearchTransport } from '@/lib/transport-context';
 import { Filters } from '@/components/filters';
-import { SearchErrorNotice, SourceNotices } from '@/components/notices';
+import { needsSearchSetup, SearchErrorNotice, SourceNotices } from '@/components/notices';
 import { Results, type SearchFailure } from '@/components/results';
 import { SettingsButton } from '@/components/settings';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -43,7 +44,7 @@ export const Route = createFileRoute('/search')({
   component: SearchPage,
 });
 
-function Header({ q, connected }: { q: string; connected: boolean }) {
+function Header({ q, settings }: { q: string; settings: ReactNode }) {
   return (
     <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
       <div className="relative mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
@@ -52,7 +53,7 @@ function Header({ q, connected }: { q: string; connected: boolean }) {
           <SearchBox initial={q} compact key={q} />
         </div>
         <div className="ml-auto flex gap-1">
-          <SettingsButton disabled={!connected} />
+          {settings}
           <ThemeToggle />
         </div>
       </div>
@@ -77,6 +78,15 @@ function SearchPage() {
   const connected = snapshot.runtime.status === 'connected';
   const { state, stop, searchAgain } = useAsk({ q: params.q, w: params.w, s: explicitSources });
   useDocumentTitle(params.q.trim() ? `${params.q} · Jev Search` : APP_TITLE);
+
+  const transport = useSearchTransport();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [savedFor, setSavedFor] = useState<string | null>(null);
+  const setup = {
+    onConfigure: connected && transport?.setKey ? () => setSettingsOpen(true) : undefined,
+    keySaved: savedFor !== null && savedFor === state.taskId,
+  };
+  const needsKey = state.error && needsSearchSetup(state.error.code) && setup.onConfigure && !setup.keySaved;
 
   const sort = params.sort ?? 'best';
   const ordered = useStableOrder(state.items, sort);
@@ -123,17 +133,20 @@ function SearchPage() {
 
   return (
     <>
-      <Header q={params.q} connected={connected} />
+      <Header q={params.q} settings={
+        <SettingsButton disabled={!connected} open={settingsOpen && connected} onOpenChange={setSettingsOpen}
+          onSaved={() => setSavedFor(state.taskId)} />
+      } />
       <main className="mx-auto w-full max-w-5xl px-4 py-4">
         {!params.q.trim() && <p className="text-muted-foreground">Type something to search.</p>}
 
         {params.q.trim() && state.phase === 'error' && (
           <div className="max-w-3xl rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm" role="alert">
-            {state.error && <SearchErrorNotice error={state.error} />}
-            <button className={`${pill} mt-3`} disabled={!connected} onClick={searchAgain} type="button">
+            {state.error && <SearchErrorNotice error={state.error} {...setup} />}
+            {!needsKey && <button className={`${pill} mt-3`} disabled={!connected} onClick={searchAgain} type="button">
               <RotateCwIcon aria-hidden className="size-3" />
               Search again
-            </button>
+            </button>}
           </div>
         )}
 
@@ -177,7 +190,7 @@ function SearchPage() {
                   </div>
                 }
               />
-              <SourceNotices progress={progress} />
+              <SourceNotices progress={progress} {...setup} />
               <Results
                 clusters={clusters}
                 failure={searchFailure(progress)}

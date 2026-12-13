@@ -7,6 +7,9 @@
 import type { AskEvent } from './pipeline';
 import type { SourceId, WindowId } from './sources';
 
+export const NOT_CONFIGURED = 'SEARCH1API_NOT_CONFIGURED';
+export const KEY_UNREADABLE = 'SEARCH1API_KEY_UNREADABLE';
+
 /** Command names the host registers its handlers under. */
 export const SEARCH_COMMANDS = {
   /** AskCommand → resolves when the task has ended; events arrive on SEARCH_EVENT. */

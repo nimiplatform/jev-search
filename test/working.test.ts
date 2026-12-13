@@ -123,6 +123,18 @@ describe('search progress', () => {
     expect(notices).not.toContain('answered in part');
   });
 
+  it('offers one settings action for rejected credentials without exposing upstream messages', () => {
+    const failure = { message: 'private provider detail', code: 'SEARCH1API_HTTP_401' };
+    const s = state({
+      phase: 'done', intent: intent(['reddit']),
+      lanes: { 'reddit/reddit': lane('reddit', 'reddit', [], failure) },
+    });
+    const html = renderToStaticMarkup(createElement(SourceNotices, { progress: sourceProgress(s), onConfigure: () => {} }));
+    expect(html).toContain('Search1API rejected');
+    expect(html).toContain('Open search settings');
+    expect(html).not.toContain(failure.message);
+  });
+
   it('shows an actionable account notice for engine requests rejected for insufficient credit', () => {
     const s = state({
       phase: 'done', intent: intent(['reddit']),

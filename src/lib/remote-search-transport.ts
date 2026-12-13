@@ -1,4 +1,5 @@
 import type { NimiAppRuntimeClient, NimiIntegrationCall, NimiIntegrationConsumerClient } from '@nimiplatform/sdk/app';
+import { NOT_CONFIGURED } from './search-protocol';
 import type { SearchTransport } from './host-transport';
 import { SEARCH_INTEGRATION_ID, SEARCH_OPERATION_NAMES, SEARCH_OPERATIONS } from './search-integration';
 import { readRemoteSearchStatus, readRemoteSearchResults } from './remote-search-results';
@@ -82,7 +83,7 @@ export function createRemoteSearchTransport(resolveScope: SearchScopeResolver, p
       const signal = AbortSignal.any([userSignal, scope.signal]);
       const targetRef = await target(scope.integration, signal);
       const configured = readRemoteSearchStatus(await readCall(scope.integration, targetRef, SEARCH_OPERATIONS.status, {}, signal));
-      if (!configured.search1apiConfigured) throw failure('SEARCH1API_NOT_CONFIGURED', 'Configure the Search1API key in Jev Search on your PC.');
+      if (!configured.search1apiConfigured) throw failure(NOT_CONFIGURED, 'Configure the Search1API key in Jev Search on your PC.');
       const request = validateAskRequest(params);
       const stream = askStream({
         decide: createNimiDecide((spec, options) => scope.ai.scenario.execute(spec, options)), cache,

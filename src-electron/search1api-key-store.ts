@@ -6,6 +6,7 @@
  * search host, which sends it to Search1API; nothing here logs it or puts it
  * into an error.
  */
+import { KEY_UNREADABLE } from '../src/lib/search-protocol';
 import type { SearchKeyStore } from '../host/search-host';
 
 /** The App storage document that holds the sealed key. */
@@ -46,7 +47,6 @@ export class Search1ApiKeyStoreError extends Error {
 }
 
 export const KEY_ENCRYPTION_UNAVAILABLE = 'SEARCH1API_KEY_ENCRYPTION_UNAVAILABLE';
-export const KEY_UNREADABLE = 'SEARCH1API_KEY_UNREADABLE';
 
 export function createSearch1ApiKeyStore(deps: { storage: KeyDocumentStorage; encryption: KeyEncryption }): SearchKeyStore {
   const { storage, encryption } = deps;

@@ -3,6 +3,7 @@
  * function, the sealed Search1API key store and the App commands registered
  * with Kit. Nimi, Kit and Search1API are replaced by fakes.
  */
+import { KEY_UNREADABLE } from '@/lib/search-protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NimiElectronCommandHandlerInput } from '@nimiplatform/kit/shell/electron/main';
 import type { NimiLocalAppScenarioExecuteResult } from '@nimiplatform/sdk/app';
@@ -16,7 +17,6 @@ import {
 } from '../src-electron/search-commands';
 import {
   KEY_ENCRYPTION_UNAVAILABLE,
-  KEY_UNREADABLE,
   SEARCH1API_KEY_DOCUMENT,
   createSearch1ApiKeyStore,
   type KeyEncryption,

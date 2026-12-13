@@ -1,3 +1,5 @@
+import { NOT_CONFIGURED } from './search-protocol';
+
 export interface Search1ApiConfig {
   apiKey: string;
   baseUrl?: string;
@@ -47,7 +49,7 @@ export class Search1ApiError extends Error {
 
 /** No Search1API key is configured, so no engine can be asked. */
 export class Search1ApiNotConfiguredError extends Error {
-  readonly code = 'SEARCH1API_NOT_CONFIGURED';
+  readonly code = NOT_CONFIGURED;
   constructor() {
     super('Search1API key is not configured');
     this.name = 'Search1ApiNotConfiguredError';
@@ -92,9 +94,14 @@ export async function search(
     const text = redact(await response.text().catch(() => ''), config.apiKey);
     throw new Search1ApiError(response.status, text.slice(0, 300) || response.statusText);
   }
-  const body = (await response.json()) as { results?: unknown };
-  const results = Array.isArray(body.results) ? body.results : [];
-  return results
+  const body: unknown = await response.json().catch((error: unknown) => {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  });
+  if (!body || typeof body !== 'object' || !('results' in body) || !Array.isArray(body.results)) {
+    throw new Error('Search1API did not return a result list.');
+  }
+  const rows = body.results
     .filter(
       (r): r is RawResult =>
         typeof r === 'object' &&
@@ -105,7 +112,9 @@ export async function search(
     .map((r) => ({
       title: decodeEntities(r.title),
       link: r.link,
-      snippet: decodeEntities(r.snippet ?? ''),
+      snippet: typeof r.snippet === 'string' ? decodeEntities(r.snippet) : '',
       ...(typeof r.published_date === 'string' ? { published_date: r.published_date } : {}),
     }));
+  if (body.results.length && !rows.length) throw new Error('Search1API returned no readable results.');
+  return rows;
 }

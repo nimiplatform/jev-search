@@ -174,6 +174,35 @@ describe('cancellation', () => {
 });
 
 describe('Search1API key custody', () => {
+  it('preserves a filtered query across setup without searching until an explicit retry', async () => {
+    const calls = stubSearch1Api(rows);
+    const host = createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore() });
+    const first = recorder();
+    const request: Omit<AskCommand, 'taskId'> = { q: 'Bun', w: '30d', s: ['hackernews'] };
+    await host.ask({ ...request, taskId: 'no-key' }, first.emit);
+    expect(first.events).toEqual([expect.objectContaining({ code: 'SEARCH1API_NOT_CONFIGURED' })]);
+    await host.setSearch1ApiKey({ apiKey: 'test-only' });
+    expect(calls).toHaveLength(0);
+    const retry = recorder();
+    await host.ask({ ...request, taskId: 'retry' }, retry.emit);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.body).toMatchObject({ search_service: 'hackernews', time_range: 'month' });
+    expect(retry.events.at(-1)).toMatchObject({ type: 'done', taskId: 'retry' });
+    expect(retry.events).toContainEqual(expect.objectContaining({ type: 'lane', items: expect.any(Array) }));
+    expect(JSON.stringify(retry.events)).not.toContain('test-only');
+  });
+
+  it.each(['{"error":"not a result"}', 'not JSON', '{"results":[{}]}'])(
+    'keeps an unusable response distinct from a successful empty search: %s', async (body) => {
+      vi.stubGlobal('fetch', async () => new Response(body, { status: 200 }));
+      const host = createSearchHost({ decide: fakeDecide().decide, keyStore: memoryKeyStore('test-only') });
+      const { events, emit } = recorder();
+      await host.ask({ taskId: 'bad-response', q: 'Bun', s: ['reddit'] }, emit);
+      expect(events).toContainEqual(expect.objectContaining({ type: 'lane', error: expect.stringMatching(/Search1API/) }));
+      expect(JSON.stringify(events)).not.toContain(body);
+    },
+  );
+
   it('stores the key privately and reports only whether one is configured', async () => {
     const keyStore = memoryKeyStore();
     const host = createSearchHost({ decide: fakeDecide().decide, keyStore });
