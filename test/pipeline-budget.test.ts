@@ -31,7 +31,7 @@ function consume(stream: AsyncGenerator<AskEvent>) {
   return { events, finished };
 }
 
-describe('the 30 s search budget', () => {
+describe('search deadlines', () => {
   it('gives the intent judgment the whole budget as its timeout', async () => {
     stubSearch1Api(rows);
     const judge = fakeDecide();
@@ -124,7 +124,75 @@ describe('the 30 s search budget', () => {
     expect(events.at(-1)).toEqual({ type: 'done', totalMs: 15_000, timedOut: false });
   });
 
-  it('cuts an engine short at the end of the budget', async () => {
+  it('keeps one engine window for retrieval and ranking after slow planning', async () => {
+    const calls = stubSearch1Api(async call => {
+      await new Promise(resolve => setTimeout(resolve, 4_000));
+      return Response.json({ results: rows(call) });
+    });
+    const judge = fakeDecide({
+      intent: async spec => {
+        await new Promise(resolve => setTimeout(resolve, 29_000));
+        return answerIntent(spec);
+      },
+    });
+    const run = runSearch({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['github'] });
+    await vi.advanceTimersByTimeAsync(33_000);
+    const result = await run;
+    expect(calls).toHaveLength(1);
+    expect(result.timedOut).toBe(false);
+    expect(result.items.map(item => item.ranked)).toEqual([true, true]);
+    expect(judge.relevanceCalls()[0]!.options.timeoutMs).toBe(11_000);
+  });
+
+  it('stops a stalled ranking at the end of the reserved window', async () => {
+    stubSearch1Api(rows);
+    const judge = fakeDecide({
+      intent: async spec => {
+        await new Promise(resolve => setTimeout(resolve, 29_000));
+        return answerIntent(spec);
+      },
+      relevance: () => new Promise<number>(() => undefined),
+    });
+    const run = runSearch({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['github'] });
+    await vi.advanceTimersByTimeAsync(44_000);
+    const result = await run;
+    expect(result).toMatchObject({ timedOut: true, totalMs: 44_000 });
+    expect(result.items[0]?.unscoredReason).toContain('44 s');
+    expect(judge.relevanceCalls()[0]!.options.signal?.aborted).toBe(true);
+  });
+
+  it('releases a stalled optional span decision without reporting a failed search', async () => {
+    const calls = stubSearch1Api(rows);
+    const judge = fakeDecide({ span: (_state, _instructions, options) => untilAborted<never>(options.signal) });
+    const run = runSearch({ search: S1, decide: judge.decide }, { request: 'Bun runtime', sources: ['github'] });
+    await vi.advanceTimersByTimeAsync(30_000);
+    const result = await run;
+    expect(judge.spanCalls()[0]!.options.signal?.aborted).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(result.timedOut).toBe(false);
+    expect(result.items).toHaveLength(2);
+  });
+
+  it('still cancels the engine during the reserved time without replaying it', async () => {
+    const controller = new AbortController();
+    const judge = fakeDecide({
+      intent: async spec => {
+        await new Promise(resolve => setTimeout(resolve, 29_000));
+        return answerIntent(spec);
+      },
+    });
+    const search = vi.fn((_params: SearchParams, signal: AbortSignal) => untilAborted<never>(signal));
+    const run = runSearch({ search, decide: judge.decide }, { request: 'Bun', sources: ['github'] }, { signal: controller.signal });
+    const stopped = expect(run).rejects.toMatchObject({ name: 'AbortError' });
+    await vi.advanceTimersByTimeAsync(31_000);
+    controller.abort();
+    await stopped;
+    expect(search).toHaveBeenCalledOnce();
+    expect(search.mock.calls[0]![1].aborted).toBe(true);
+    expect(judge.relevanceCalls()).toHaveLength(0);
+  });
+
+  it('honors an explicit overall deadline even after slow planning', async () => {
     stubSearch1Api((call, init) => (call.body.search_service === 'google' ? untilAborted<Response>(init?.signal ?? undefined) : rows(call)));
     const judge = fakeDecide({
       intent: async (spec) => {
@@ -133,7 +201,7 @@ describe('the 30 s search budget', () => {
       },
     });
     const { events, finished } = consume(
-      askStream({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: '7d' })
+      askStream({ search: S1, decide: judge.decide }, { request: 'Bun', sources: ['google'], window: '7d' }, { budgetMs: 30_000 })
     );
     // The engine's own 15 s deadline would end at 35 s; the budget ends first.
     await vi.advanceTimersByTimeAsync(30_000);

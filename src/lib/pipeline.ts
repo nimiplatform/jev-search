@@ -5,7 +5,7 @@ import { describeFailure, failureKind, shortMessage } from './failure';
 import { freshnessScore, isPublicationStale, resolvePublication, stripAgePrefix } from './freshness';
 import { mergeItems } from './merge';
 import type { RankedItem } from './rank';
-import { Search1ApiNotConfiguredError, type RawResult, type SearchParams } from './search1api';
+import { LANE_TIMEOUT_MS, Search1ApiNotConfiguredError, type RawResult, type SearchParams } from './search1api';
 import { selectSpans } from './spans';
 import {
   DEFAULT_SOURCE_IDS,
@@ -110,8 +110,8 @@ const SOURCE_PROB_THRESHOLD = 0.6;
 const RESULTS_PER_LANE = 8;
 /** Engines apply time filters loosely; drop anything provably older than this multiple of the window. */
 const WINDOW_TOLERANCE = 1.5;
-/** One search, from reading the request to the last judgment, fits in this budget. */
-export const OVERALL_BUDGET_MS = 30_000;
+/** Default time for planning, retrieval and ranking. Slow planning may use one extra engine window. */
+const DEFAULT_BUDGET_MS = 30_000;
 /** Relevance judgments in flight at once for one lane. */
 export const JUDGMENTS_PER_LANE = 4;
 
@@ -128,7 +128,7 @@ export interface PipelineDeps {
 export interface AskOptions {
   /** Cancels the whole search: the user stopped it, or a newer search replaced it. */
   signal?: AbortSignal;
-  /** Overall budget; defaults to OVERALL_BUDGET_MS. */
+  /** A caller-supplied deadline covers all stages and is never extended. */
   budgetMs?: number;
 }
 
@@ -235,14 +235,12 @@ export async function* askStream(
   const caller = options.signal;
   caller?.throwIfAborted();
   const started = performance.now();
-  const budgetMs = options.budgetMs ?? OVERALL_BUDGET_MS;
-  const budget = startBudget(budgetMs);
+  const planningMs = options.budgetMs ?? DEFAULT_BUDGET_MS;
+  let budget = startBudget(planningMs);
   // Work this search starts stops when the caller cancels or the stream ends.
   const ended = new AbortController();
   const canceled = caller ? AbortSignal.any([caller, ended.signal]) : ended.signal;
-  // Engine calls and every wait also stop when the budget runs out.
-  const bounded = AbortSignal.any([canceled, budget.signal]);
-  let budgetHit = false;
+  const planningSignal = AbortSignal.any([canceled, budget.signal]);
   const throwIfCanceled = () => caller?.throwIfAborted();
 
   try {
@@ -250,18 +248,12 @@ export async function* askStream(
     const request = input.request.trim();
     const candidates = buildCandidates(request);
 
-    const searchEngine = (params: SearchParams) => {
-      const execute = deps.search;
-      if (!execute) return Promise.reject(new Search1ApiNotConfiguredError());
-      return cachedSearch(deps.cache, params, () => execute(params, bounded));
-    };
-
     // 1. Understand the request. Explicit choices never stand in for a failed judgment.
     let intent: Intent;
     try {
       intent = await unlessAborted(
-        inferIntent(deps.decide, { request, candidates, now }, { signal: canceled, timeoutMs: budget.remaining() }),
-        bounded
+        inferIntent(deps.decide, { request, candidates, now }, { signal: planningSignal, timeoutMs: budget.remaining() }),
+        planningSignal
       );
     } catch (error) {
       throwIfCanceled();
@@ -269,7 +261,7 @@ export async function* askStream(
       const kind = failureKind(failure);
       let message: string;
       // The decision's timeout is the time left in the budget, so its timeout is the budget's.
-      if (budget.expired() || kind === 'timeout') message = `Timed out reading the request: the ${seconds(budgetMs)} search budget ran out.`;
+      if (budget.expired() || kind === 'timeout') message = `Timed out reading the request: the ${seconds(planningMs)} search budget ran out.`;
       else if (kind === 'canceled') message = 'Reading the request was canceled.';
       else message = `Could not interpret the request: ${failure.message || 'the decision failed'}`;
       yield { type: 'error', code: failure.code, message };
@@ -298,17 +290,14 @@ export async function* askStream(
           selectSpans(
             deps.decide,
             { request, sources, timeRange: win.timeRange },
-            { signal: canceled, remainingMs: () => budget.remaining() }
+            { signal: planningSignal, remainingMs: () => budget.remaining() }
           ),
-          bounded
+          planningSignal
         );
         spanQueries = selected.queries;
-      } catch (error) {
+      } catch {
         throwIfCanceled();
-        if (budget.expired()) budgetHit = true;
       }
-    } else {
-      budgetHit = true;
     }
 
     // With one candidate nothing was asked: the request itself is the query.
@@ -324,6 +313,22 @@ export async function* askStream(
     }
     const queryFor = (source: SourceId): string => queries[source] ?? request;
     const intentMs = Math.round(performance.now() - started);
+
+    // A cold decision model can use most of the default deadline. Leave one
+    // engine window to fetch and rank results, without extending an explicit cap.
+    const budgetMs = options.budgetMs ?? Math.max(DEFAULT_BUDGET_MS, Math.min(intentMs, DEFAULT_BUDGET_MS) + LANE_TIMEOUT_MS);
+    if (budgetMs > planningMs) {
+      budget.dispose();
+      budget = startBudget(budgetMs - intentMs);
+    }
+    const bounded = AbortSignal.any([canceled, budget.signal]);
+    let budgetHit = false;
+
+    const searchEngine = (params: SearchParams) => {
+      const execute = deps.search;
+      if (!execute) return Promise.reject(new Search1ApiNotConfiguredError());
+      return cachedSearch(deps.cache, params, () => execute(params, bounded));
+    };
 
     yield {
       type: 'intent',
@@ -397,6 +402,7 @@ export async function* askStream(
       };
       let raw: RawResult[];
       try {
+        if (budget.expired()) throw new BudgetExceededError(budgetMs);
         raw = (await unlessAborted(searchEngine(params), bounded)).results;
       } catch (error) {
         let message: string;

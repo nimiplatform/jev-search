@@ -14,7 +14,7 @@ This edition of [Jev Search](https://github.com/superagents-lab/jev-search) runs
 
 Try “Rust async runtimes on Hacker News this month”, “What do Reddit users think of the Framework laptop?”, or “New papers on speculative decoding”. These are plain-language requests, not hardcoded filters; the last one names no source or time and lets the app choose.
 
-Each engine has a 15-second deadline, and the whole search, from reading the request to the last judgment, fits in a 30-second budget: every decision gets the time left in that budget as its timeout. Successful, non-empty engine responses are cached in the host's memory for 10 minutes to 6 hours, depending on the time window.
+Search normally takes up to 30 seconds. If interpreting the question and choosing search terms takes longer than 15 seconds, retrieval and ranking share another 15 seconds, for a maximum of 45 seconds. Each engine still has a 15-second deadline. Stopping a search cancels outstanding work. Successful, non-empty engine responses are cached in the host's memory for 10 minutes to 6 hours, depending on the time window.
 
 The optional `s` source list is capped at the number of supported sources (currently 12 entries before filtering); longer lists are rejected before any search. Repeated valid sources are merged, preserving their first occurrence, so repeating a source cannot multiply search or ranking calls. Selecting all supported sources remains allowed.
 

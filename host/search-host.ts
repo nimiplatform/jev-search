@@ -13,7 +13,7 @@
 import { memoryCache, type ResultCache } from '../src/lib/cache';
 import type { DecideFn } from '../src/lib/decide';
 import { describeFailure } from '../src/lib/failure';
-import { askStream, OVERALL_BUDGET_MS, type AskEvent } from '../src/lib/pipeline';
+import { askStream, type AskEvent } from '../src/lib/pipeline';
 import {
   isTaskId,
   isTerminalEvent,
@@ -133,7 +133,7 @@ export function createSearchHost(deps: SearchHostDeps): SearchHost {
         const stream = askStream(
           { search: (params, signal) => search({ apiKey }, params, signal), decide: deps.decide, cache, now: deps.now },
           { request: request.q, window: request.w, sources: request.s },
-          { signal: controller.signal, budgetMs: OVERALL_BUDGET_MS }
+          { signal: controller.signal }
         );
         for await (const event of stream) send(event);
       };

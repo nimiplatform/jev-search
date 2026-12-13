@@ -3,7 +3,7 @@ import { NOT_CONFIGURED } from './search-protocol';
 import type { SearchTransport } from './host-transport';
 import { SEARCH_INTEGRATION_ID, SEARCH_OPERATION_NAMES, SEARCH_OPERATIONS } from './search-integration';
 import { readRemoteSearchStatus, readRemoteSearchResults } from './remote-search-results';
-import { askStream, OVERALL_BUDGET_MS } from './pipeline';
+import { askStream } from './pipeline';
 import { memoryCache } from './cache';
 import { createNimiDecide } from './nimi-decide';
 import { validateAskRequest } from './validate';
@@ -88,7 +88,7 @@ export function createRemoteSearchTransport(resolveScope: SearchScopeResolver, p
       const stream = askStream({
         decide: createNimiDecide((spec, options) => scope.ai.scenario.execute(spec, options)), cache,
         search: async (query, querySignal) => readRemoteSearchResults(await readCall(scope.integration, targetRef, SEARCH_OPERATIONS.query, query, querySignal)),
-      }, { request: request.q, window: request.w, sources: request.s }, { signal, budgetMs: OVERALL_BUDGET_MS });
+      }, { request: request.q, window: request.w, sources: request.s }, { signal });
       for await (const event of stream) {
         signal.throwIfAborted();
         onEvent({ ...event, taskId: params.taskId });
