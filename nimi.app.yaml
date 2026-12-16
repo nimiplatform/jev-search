@@ -70,7 +70,6 @@ metadata:
             title: Editable Filters & Transparent Status
             description: Override chosen sources or time windows anytime, or click "let model decide" to reset. Failed engines and unjudged items stay clearly labeled instead of looking empty.
           - id: sealed-key-model-choice
-            showcase_id: settings-key
             title: OS-Sealed Key & Choice of AI Model
             description: Your Search1API key is sealed with OS encryption in Nimi private storage on your PC and never returned to the page. Choose local or cloud models in Nimi AI settings.
       zh:
@@ -89,7 +88,6 @@ metadata:
             title: 筛选随时可改，失败与未判定全透明
             description: 可手动增减来源或切换时间范围，也可一键交回模型决定。某来源失败或部分结果超时未判定时单独标明原因，绝不伪装成无结果或低相关。
           - id: sealed-key-model-choice
-            showcase_id: settings-key
             title: 本机加密托管密钥，模型随你配置
             description: Search1API 密钥经操作系统加密后保存在本机 Nimi 私有存储，界面只读配置状态不回传明文；相关性判定可自由选择本机或云端 Nimi 模型。
     media:
@@ -110,45 +108,31 @@ metadata:
         - id: ranked-results
           kind: poster
           target_carrier: desktop
-          is_fictional_sample: false
+          is_fictional_sample: true
           default: assets/storefront/01-ranked-results.webp
           title:
             en: Ranked results with relevance scores
             zh: 按相关性排序的多引擎结果
           caption:
-            en: Ranked search results with editable source and time chips, relevance percentages, engine agreement, and Best match / Newest sorting.
-            zh: 相关性排序结果页：展示来源与时间筛选胶囊、多引擎命中标记、相关度百分比及最佳匹配 / 最新发布排序。
+            en: An earlier interface uses fictional results to show relevance scores, matches across sources and sorting by Best match or Newest.
+            zh: 早期界面使用虚构示例数据，展示相关度、多来源命中标记，以及按最佳匹配或最新发布排序的选项。
           alt:
             en: Jev Search ranked results for Rust async runtimes showing source chips and relevance scores.
             zh: Jev Search 展示 Rust 异步运行时的排序结果、来源筛选胶囊与相关度百分比。
         - id: pipeline-filters
           kind: poster
           target_carrier: desktop
-          is_fictional_sample: false
+          is_fictional_sample: true
           default: assets/storefront/02-pipeline-filters-dark.webp
           title:
             en: Dark mode filters and pipeline trace
             zh: 深色模式与透明检索轨迹
           caption:
-            en: Dark mode with expanded pipeline trace, per-engine search terms, manual 12-source picker, and one-click "let model decide" reset.
-            zh: 深色模式与透明检索轨迹：展开查看各引擎实际检索词与耗时，支持手动增减 12 个来源并一键恢复模型决定。
+            en: An earlier dark interface uses fictional sample data to show search terms for each engine, the source picker and the “let model decide” option.
+            zh: 早期深色界面使用虚构示例数据，展示各引擎的检索词、来源筛选器和「让模型决定」选项。
           alt:
             en: Dark mode Jev Search showing expanded search pipeline trace and manual 12-source picker.
             zh: 深色模式下的 Jev Search 界面，展开了各引擎检索轨迹和 12 个来源手动选择器。
-        - id: settings-key
-          kind: poster
-          target_carrier: desktop
-          is_fictional_sample: false
-          default: assets/storefront/03-settings-key.webp
-          title:
-            en: OS-sealed Search1API key settings
-            zh: 本机系统加密托管密钥设置
-          caption:
-            en: Search1API key settings sealed on your PC alongside Nimi AI model controls for selecting local or cloud decision models.
-            zh: Search1API 密钥经本机系统加密托管且不回传明文，可随时在 Nimi 模型面板切换判定模型。
-          alt:
-            en: Jev Search key configuration popover showing status-only Search1API key entry.
-            zh: Jev Search 密钥设置弹窗，仅展示配置状态而不回传明文密钥。
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:1531
