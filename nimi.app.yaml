@@ -92,18 +92,18 @@ metadata:
             description: Search1API 密钥经操作系统加密后保存在本机 Nimi 私有存储，界面只读配置状态不回传明文；相关性判定可自由选择本机或云端 Nimi 模型。
     media:
       capsule_wide:
-        default: assets/storefront/cover.webp
+        default: assets/storefront/search-lens.webp
         alt:
-          en: Jev Search plain-language search home across 12 engines with example query previews.
-          zh: Jev Search 自然语言多引擎搜索首页与示例预览。
+          en: Jev Search beside a pink magnifying glass framing the TypeSafe emblem.
+          zh: Jev Search 字样旁，粉色放大镜聚焦于 TypeSafe 标志。
       hero_banner:
-        default: assets/storefront/hero.webp
+        default: assets/storefront/source-orbits.webp
         focal_point:
-          x: 0.5
-          y: 0.45
+          x: 0.69
+          y: 0.5
         alt:
-          en: Jev Search home screen with plain-language search box and 12 supported engine icons.
-          zh: Jev Search 搜索框与 12 个搜索引擎图标。
+          en: Search sources orbit a pink globe bearing the Jev Search emblem.
+          zh: 多个搜索源沿着轨道环绕带有 Jev Search 标志的粉色地球。
       showcase:
         - id: ranked-results
           kind: poster
