@@ -1,7 +1,6 @@
 import { Link, Outlet, createRootRoute, useRouterState } from '@tanstack/react-router';
 import { SettingsButton } from '@/components/settings';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { useNimiShell } from '@/lib/nimi-shell-context';
 import { cn } from '@/lib/utils';
 
 export const Route = createRootRoute({
@@ -22,14 +21,13 @@ function NotFound() {
 }
 
 function RootLayout() {
-  const { snapshot } = useNimiShell();
   const isHome = useRouterState({ select: (state) => state.location.pathname === '/' });
 
   return (
     <>
       {isHome && (
         <header className="flex justify-end gap-1 px-4 py-2">
-          <SettingsButton disabled={snapshot.runtime.status !== 'connected'} />
+          <SettingsButton />
           <ThemeToggle />
         </header>
       )}

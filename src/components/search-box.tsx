@@ -1,8 +1,8 @@
-import { useNimiShell } from '@/lib/nimi-shell-context';
-import { ArrowUpIcon } from 'lucide-react';
+import { requireNimiRuntime } from '@nimiplatform/app-shell';
+import { ArrowUpIcon, SearchIcon } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import { SearchIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { DECIDE_SLOT_ID } from '@/lib/nimi-decide';
 import { cn } from '@/lib/utils';
 
 /** Newlines never reach the URL: a pasted or wrapped request is one line of words. */
@@ -27,13 +27,13 @@ export function SearchBox({
   compact?: boolean;
   autoFocus?: boolean;
 }) {
-  const { snapshot } = useNimiShell();
-  const connected = snapshot.runtime.status === 'connected';
   const [value, setValue] = useState(initial);
   const [expanded, setExpanded] = useState(false);
   const [clipped, setClipped] = useState(false);
+  const [checking, setChecking] = useState(false);
   const navigate = useNavigate();
   const field = useRef<HTMLTextAreaElement>(null);
+  const submitting = useRef(false);
 
   useLayoutEffect(() => {
     const el = field.current;
@@ -49,12 +49,21 @@ export function SearchBox({
     }
   }, [value, expanded]);
 
-  const submit = (form: HTMLFormElement | null) => {
+  const submit = async (form: HTMLFormElement | null) => {
     const q = oneLine(value);
-    if (!q || !connected) return;
-    form?.querySelector('textarea')?.blur();
-    // A new request resets explicit filters so the judge decides again.
-    navigate({ to: '/search', search: { q }, viewTransition: true });
+    if (!q || submitting.current) return;
+    submitting.current = true;
+    setChecking(true);
+    try {
+      const guard = await requireNimiRuntime({ feature: 'Web search', action: 'ai', slotId: DECIDE_SLOT_ID });
+      if (!guard.ok) return;
+      form?.querySelector('textarea')?.blur();
+      // A new request resets explicit filters so the judge decides again.
+      navigate({ to: '/search', search: { q }, viewTransition: true });
+    } finally {
+      submitting.current = false;
+      setChecking(false);
+    }
   };
 
   return (
@@ -62,7 +71,7 @@ export function SearchBox({
       className="vt-searchbox relative"
       onSubmit={(event) => {
         event.preventDefault();
-        submit(event.currentTarget);
+        void submit(event.currentTarget);
       }}
       role="search"
     >
@@ -90,7 +99,7 @@ export function SearchBox({
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
-              submit(event.currentTarget.form);
+              void submit(event.currentTarget.form);
             }
           }}
           placeholder="Ask the web any way you like"
@@ -100,7 +109,7 @@ export function SearchBox({
           value={value}
           wrap={expanded ? 'soft' : 'off'}
         />
-        <button type="submit" aria-label="Search" disabled={!connected || !value.trim()}
+        <button type="submit" aria-label="Search" disabled={checking || !value.trim()}
           className="absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-35">
           <ArrowUpIcon aria-hidden className="size-4" />
         </button>

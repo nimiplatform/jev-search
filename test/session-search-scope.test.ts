@@ -40,3 +40,9 @@ it('removes the pending observer when the user stops before the PC connects', as
   expect(s.listeners.size).toBe(0);
   expect(s.port.connectRuntime).toHaveBeenCalledOnce();
 });
+it('rejects immediately when the session is pending revocation', async () => {
+  const s = session();
+  s.publish({ pendingRevocation: true, issue: { area: 'runtime', message: 'Source paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } });
+  await expect(s.resolve()).rejects.toMatchObject({ reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' });
+  expect(s.listeners.size).toBe(0);
+});

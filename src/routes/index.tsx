@@ -1,8 +1,9 @@
-import { Link, createFileRoute } from '@tanstack/react-router';
-import { useNimiShell } from '@/lib/nimi-shell-context';
-import { useState } from 'react';
+import { requireNimiRuntime } from '@nimiplatform/app-shell';
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useRef, useState } from 'react';
 import { EngineStrip, type EnginePreview } from '@/components/home-demos';
 import { SearchBox } from '@/components/search-box';
+import { DECIDE_SLOT_ID } from '@/lib/nimi-decide';
 import { APP_TITLE, useDocumentTitle } from '@/lib/use-document-title';
 
 export const Route = createFileRoute('/')({
@@ -27,10 +28,22 @@ const EXAMPLES: Example[] = [
 ];
 
 function Home() {
-  const { snapshot } = useNimiShell();
-  const connected = snapshot.runtime.status === 'connected';
+  const navigate = useNavigate();
   const [preview, setPreview] = useState<EnginePreview | null>(null);
+  const opening = useRef(false);
   useDocumentTitle(APP_TITLE);
+
+  const openExample = async (q: string) => {
+    if (opening.current) return;
+    opening.current = true;
+    try {
+      const guard = await requireNimiRuntime({ feature: 'Web search', action: 'ai', slotId: DECIDE_SLOT_ID });
+      if (!guard.ok) return;
+      navigate({ to: '/search', search: { q }, viewTransition: true });
+    } finally {
+      opening.current = false;
+    }
+  };
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-4 pb-12 pt-16 sm:py-20">
@@ -48,8 +61,11 @@ function Home() {
           <li key={example.q}>
             <Link
               className="inline-block min-h-11 py-2.5 text-muted-foreground hover:text-foreground hover:underline sm:min-h-10 sm:py-2"
-              disabled={!connected}
               onBlur={() => setPreview(null)}
+              onClick={(event) => {
+                event.preventDefault();
+                void openExample(example.q);
+              }}
               onFocus={() => setPreview(example)}
               onMouseEnter={() => setPreview(example)}
               onMouseLeave={() => setPreview(null)}

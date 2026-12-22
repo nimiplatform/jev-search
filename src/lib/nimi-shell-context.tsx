@@ -6,6 +6,14 @@ import {
   type NimiAppSessionSnapshot,
   type NimiShellElement,
 } from '@nimiplatform/app-shell';
+import {
+  applyRevokedEvent,
+  applyScopeChange,
+  applySnapshotChange,
+  createInitialShellSessionState,
+  type ShellScopeChangeDetail,
+  type ShellSessionState,
+} from './shell-session-state';
 
 const INITIAL_SNAPSHOT: NimiAppSessionSnapshot = Object.freeze({
   identity: { status: 'checking' as const },
@@ -20,6 +28,7 @@ export interface JevNimiShellContextValue {
   readonly shell: NimiShellElement | null;
   readonly session: NimiAppSession | null;
   readonly snapshot: NimiAppSessionSnapshot;
+  readonly lifecycle: ShellSessionState;
 }
 
 const JevNimiShellContext = createContext<JevNimiShellContextValue | null>(null);
@@ -33,6 +42,12 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
     const existing = getNimiShell();
     return existing?.ready ? existing.snapshot : INITIAL_SNAPSHOT;
   });
+  const [lifecycle, setLifecycle] = useState<ShellSessionState>(() => {
+    const existing = getNimiShell();
+    return existing?.ready
+      ? createInitialShellSessionState(existing.snapshot, existing.scope)
+      : createInitialShellSessionState();
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -40,14 +55,32 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
 
     const onStateChange = (event: Event) => {
       const detail = (event as CustomEvent<{ readonly snapshot: NimiAppSessionSnapshot }>).detail;
-      if (detail?.snapshot) {
-        setSnapshot(detail.snapshot);
-      } else if (mountedShell) {
+      const nextSnapshot = detail?.snapshot ?? mountedShell?.snapshot;
+      if (nextSnapshot) {
+        setSnapshot(nextSnapshot);
+        setLifecycle((prev) => applySnapshotChange(prev, nextSnapshot));
+      }
+    };
+    const onScopeChange = (event: Event) => {
+      const detail = (event as CustomEvent<ShellScopeChangeDetail>).detail;
+      if (detail) {
+        setLifecycle((prev) =>
+          applyScopeChange(prev, detail, {
+            carrier: mountedShell?.bootstrap?.carrier,
+            snapshot: mountedShell?.snapshot,
+          }),
+        );
+      }
+      if (mountedShell) {
         setSnapshot(mountedShell.snapshot);
       }
     };
-    const onScopeChange = () => {
-      if (mountedShell) setSnapshot(mountedShell.snapshot);
+    const onRevoked = (event: Event) => {
+      const detail = (event as CustomEvent<{ readonly reasonCode?: string }>).detail;
+      setLifecycle((prev) => applyRevokedEvent(prev, detail?.reasonCode));
+      if (mountedShell) {
+        setSnapshot(mountedShell.snapshot);
+      }
     };
 
     const bindShell = (el: NimiShellElement) => {
@@ -55,8 +88,10 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
       mountedShell = el;
       setShell(el);
       setSnapshot(el.snapshot);
+      setLifecycle((prev) => applySnapshotChange(prev, el.snapshot));
       el.addEventListener('nimi:state-change', onStateChange);
       el.addEventListener('nimi:scope-change', onScopeChange);
+      el.addEventListener('nimi:revoked', onRevoked);
     };
 
     const existing = getNimiShell();
@@ -73,6 +108,7 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
       if (mountedShell) {
         mountedShell.removeEventListener('nimi:state-change', onStateChange);
         mountedShell.removeEventListener('nimi:scope-change', onScopeChange);
+        mountedShell.removeEventListener('nimi:revoked', onRevoked);
       }
     };
   }, []);
@@ -82,8 +118,9 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
       shell,
       session: shell?.session ?? null,
       snapshot,
+      lifecycle,
     }),
-    [shell, snapshot],
+    [shell, snapshot, lifecycle],
   );
 
   return <JevNimiShellContext.Provider value={value}>{children}</JevNimiShellContext.Provider>;

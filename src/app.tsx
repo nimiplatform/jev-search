@@ -1,5 +1,5 @@
 import { createHashHistory, RouterProvider } from '@tanstack/react-router';
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { SearchTransport } from './lib/host-transport';
 import { NimiShellProvider, useNimiShell } from './lib/nimi-shell-context';
@@ -10,51 +10,49 @@ import { getRouter } from './router';
 import './styles.css';
 
 type TransportFactory = (scope: SearchScopeResolver) => SearchTransport;
-type ShellProps = { createTransport: TransportFactory; web: boolean };
+type ShellProps = { createTransport: TransportFactory };
 
-function SearchWorkspace({ createTransport, web }: ShellProps) {
-  const { session, snapshot } = useNimiShell();
-  const [workspace, setWorkspace] = useState<{ router: ReturnType<typeof getRouter>; transport: SearchTransport } | null>(null);
-  const identity = snapshot.identity;
+function SearchWorkspace({ createTransport }: ShellProps) {
+  const { session, snapshot, lifecycle } = useNimiShell();
+  const [router, setRouter] = useState<ReturnType<typeof getRouter> | null>(null);
+
   useEffect(() => {
-    if (!session || identity.status !== 'signed-in') return;
     const history = createHashHistory();
     // Search history belongs to this admitted view and is never replayed on a new login.
     history.replace('/');
-    const resolve = createSearchScopeResolver(session, identity.viewKey, identity.signal);
-    setWorkspace({ router: getRouter({ history }), transport: createTransport(resolve) });
-    return () => history.destroy();
-  }, [session, identity.status === 'signed-in' ? identity.signal : null, createTransport]);
-  if (!workspace) return null;
-  const connected = snapshot.runtime.status === 'connected';
+    setRouter(getRouter({ history }));
+    return () => {
+      history.replace('/');
+      history.destroy();
+    };
+  }, []);
+
+  const identityKey = snapshot.identity.status === 'signed-in' ? snapshot.identity.viewKey : null;
+  const identitySignal = snapshot.identity.status === 'signed-in' ? snapshot.identity.signal : null;
+  const transport = useMemo(() => {
+    if (!session || !identityKey || !identitySignal || lifecycle.revoked || snapshot.pendingRevocation) {
+      return null;
+    }
+    return createTransport(createSearchScopeResolver(session, identityKey, identitySignal));
+  }, [session, identityKey, identitySignal, lifecycle.revoked, snapshot.pendingRevocation, createTransport]);
+
+  if (!router) return null;
   return (
-    <SearchTransportContext.Provider value={workspace.transport}>
-      {web && !connected && (
-        <p role="status" className="border-b px-4 py-2 text-sm">
-          {snapshot.runtime.status === 'disconnected'
-            ? 'Use the Nimi button at the edge of the window to reconnect to your PC.'
-            : 'Your PC is reconnecting. You can keep editing your question.'}
-        </p>
-      )}
-      <RouterProvider router={workspace.router} />
+    <SearchTransportContext.Provider value={transport}>
+      <RouterProvider router={router} />
     </SearchTransportContext.Provider>
   );
 }
 
 function SearchAccess(props: ShellProps) {
-  const { snapshot } = useNimiShell();
-  if (snapshot.identity.status !== 'signed-in') return null;
-  if (props.web) {
-    if (!snapshot.webView) return null;
-    return <SearchWorkspace key={snapshot.webView.viewKey} {...props} />;
-  }
-  if (snapshot.runtime.status !== 'connected') return null;
-  return <SearchWorkspace key={snapshot.runtime.scope.viewKey} {...props} />;
+  const { snapshot, lifecycle } = useNimiShell();
+  if (lifecycle.revoked || snapshot.pendingRevocation) return null;
+  return <SearchWorkspace key={lifecycle.workspaceEpoch} {...props} />;
 }
 
 export function mountJevSearch(
   createTransport: TransportFactory,
-  web = false,
+  _web = false,
   onDispose?: () => void,
 ): () => void {
   const container = document.getElementById('app');
@@ -63,7 +61,7 @@ export function mountJevSearch(
   root.render(
     <StrictMode>
       <NimiShellProvider>
-        <SearchAccess createTransport={createTransport} web={web} />
+        <SearchAccess createTransport={createTransport} />
       </NimiShellProvider>
     </StrictMode>,
   );

@@ -1,7 +1,7 @@
+import { requireNimiRuntime } from '@nimiplatform/app-shell';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { RotateCwIcon, SquareIcon } from 'lucide-react';
-import { useNimiShell } from '@/lib/nimi-shell-context';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchTransport } from '@/lib/transport-context';
 import { Filters } from '@/components/filters';
 import { needsSearchSetup, SearchErrorNotice, SourceNotices } from '@/components/notices';
@@ -12,6 +12,7 @@ import { SearchBox } from '@/components/search-box';
 import { Wordmark } from '@/components/wordmark';
 import { Working } from '@/components/working';
 import { isRunning } from '@/lib/ask-session';
+import { DECIDE_SLOT_ID } from '@/lib/nimi-decide';
 import { sourceProgress, type SourceProgress } from '@/lib/progress';
 import { clusterInOrder, type SortMode } from '@/lib/rank';
 import { isSourceId, isWindowId, type SourceId, type WindowId } from '@/lib/sources';
@@ -74,16 +75,33 @@ function SearchPage() {
   const params = Route.useSearch();
   const navigate = useNavigate({ from: '/search' });
   const explicitSources = parseSources(params.s);
-  const { snapshot } = useNimiShell();
-  const connected = snapshot.runtime.status === 'connected';
   const { state, stop, searchAgain } = useAsk({ q: params.q, w: params.w, s: explicitSources });
   useDocumentTitle(params.q.trim() ? `${params.q} · Jev Search` : APP_TITLE);
 
   const transport = useSearchTransport();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [savedFor, setSavedFor] = useState<string | null>(null);
+  const gating = useRef(false);
+
+  const runWhenReady = async (action: () => void) => {
+    if (gating.current) return;
+    gating.current = true;
+    try {
+      const guard = await requireNimiRuntime({ feature: 'Web search', action: 'ai', slotId: DECIDE_SLOT_ID });
+      if (!guard.ok) return;
+      action();
+    } finally {
+      gating.current = false;
+    }
+  };
+
+  const openSearchSettings = async () => {
+    const guard = await requireNimiRuntime({ feature: 'Search settings', action: 'storage' });
+    if (guard.ok) setSettingsOpen(true);
+  };
+
   const setup = {
-    onConfigure: connected && transport?.setKey ? () => setSettingsOpen(true) : undefined,
+    onConfigure: transport?.setKey ? () => { void openSearchSettings(); } : undefined,
     keySaved: savedFor !== null && savedFor === state.taskId,
   };
   const needsKey = state.error && needsSearchSetup(state.error.code) && setup.onConfigure && !setup.keySaved;
@@ -94,12 +112,18 @@ function SearchPage() {
   const progress = useMemo(() => sourceProgress(state), [state]);
   const running = isRunning(state);
 
-  const setWindow = (w: WindowId | undefined) =>
-    navigate({ search: (prev) => ({ ...prev, w }) });
-  const setSources = (ids: SourceId[] | undefined) =>
-    navigate({ search: (prev) => ({ ...prev, s: ids?.join(',') }) });
-  const resetFilters = () =>
-    navigate({ search: (prev) => ({ ...prev, w: undefined, s: undefined }) });
+  const setWindow = (w: WindowId | undefined) => {
+    void runWhenReady(() => navigate({ search: (prev) => ({ ...prev, w }) }));
+  };
+  const setSources = (ids: SourceId[] | undefined) => {
+    void runWhenReady(() => navigate({ search: (prev) => ({ ...prev, s: ids?.join(',') }) }));
+  };
+  const resetFilters = () => {
+    void runWhenReady(() => navigate({ search: (prev) => ({ ...prev, w: undefined, s: undefined }) }));
+  };
+  const retrySearch = () => {
+    void runWhenReady(searchAgain);
+  };
   const setSort = (mode: SortMode) =>
     navigate({
       search: (prev) => ({ ...prev, sort: mode === 'newest' ? mode : undefined }),
@@ -120,8 +144,7 @@ function SearchPage() {
       <button
         aria-label="Search again"
         className={pill}
-        disabled={!connected}
-        onClick={searchAgain}
+        onClick={retrySearch}
         title="Run this search again as a new search"
         type="button"
       >
@@ -134,7 +157,7 @@ function SearchPage() {
   return (
     <>
       <Header q={params.q} settings={
-        <SettingsButton disabled={!connected} open={settingsOpen && connected} onOpenChange={setSettingsOpen}
+        <SettingsButton open={settingsOpen} onOpenChange={setSettingsOpen}
           onSaved={() => setSavedFor(state.taskId)} />
       } />
       <main className="mx-auto w-full max-w-5xl px-4 py-4">
@@ -143,7 +166,7 @@ function SearchPage() {
         {params.q.trim() && state.phase === 'error' && (
           <div className="max-w-3xl rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm" role="alert">
             {state.error && <SearchErrorNotice error={state.error} {...setup} />}
-            {!needsKey && <button className={`${pill} mt-3`} disabled={!connected} onClick={searchAgain} type="button">
+            {!needsKey && <button className={`${pill} mt-3`} onClick={retrySearch} type="button">
               <RotateCwIcon aria-hidden className="size-3" />
               Search again
             </button>}
@@ -153,14 +176,14 @@ function SearchPage() {
         {params.q.trim() && (state.phase !== 'error' || state.intent) && (
           <div className="max-w-3xl">
             <div className="min-w-0">
-              <fieldset disabled={!connected} aria-label="Search filters"><Filters
+              <Filters
                 state={state}
                 explicitWindow={params.w}
                 explicitSources={explicitSources}
                 onWindow={setWindow}
                 onSources={setSources}
                 onReset={resetFilters}
-              /></fieldset>
+              />
               <Working
                 state={state}
                 actions={

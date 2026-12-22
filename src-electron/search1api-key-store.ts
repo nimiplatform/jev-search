@@ -6,6 +6,7 @@
  * search host, which sends it to Search1API; nothing here logs it or puts it
  * into an error.
  */
+import { isNimiStorageNotFoundError } from '@nimiplatform/sdk/app';
 import { KEY_UNREADABLE } from '../src/lib/search-protocol';
 import type { SearchKeyStore } from '../host/search-host';
 
@@ -123,14 +124,13 @@ function readCiphertext(document: unknown): string {
  * reference App's storage handling of the same Kit/Runtime carrier.
  */
 export function isStorageEntryNotFound(error: unknown): boolean {
+  if (isNimiStorageNotFoundError(error)) return true;
   if (typeof error !== 'object' || error === null) return false;
   const fields = error as { reasonCode?: unknown; code?: unknown };
   const raw = typeof fields.reasonCode === 'string' ? fields.reasonCode : fields.code;
   if (typeof raw !== 'string') return false;
   const normalized = raw.trim().toUpperCase().replaceAll('-', '_');
   return (
-    normalized === 'APP_STORAGE_ENTRY_NOT_FOUND' ||
-    normalized === 'NOT_FOUND' ||
     normalized === 'ENTRY_NOT_FOUND' ||
     normalized.endsWith('_STORAGE_JSON_NOT_FOUND') ||
     normalized.endsWith('_STORAGE_ENTRY_NOT_FOUND')

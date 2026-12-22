@@ -19,12 +19,12 @@ export const SEARCH_PROVIDER_OPERATIONS = [
       title: { type: 'string', maxLength: 65536 }, link: { type: 'string', maxLength: 65536 }, snippet: { type: 'string', maxLength: 65536 },
       published_date: { type: ['string', 'null'], maxLength: 256 },
     }, ['title', 'link', 'snippet']) } }, ['results'])),
-    effect: 'read', supportsCancel: false, retryPolicy: 'none',
+    effect: 'read', supportsCancel: false as const, retryPolicy: 'none' as const,
   },
   {
     name: SEARCH_OPERATIONS.status, displayName: 'Check search connection', description: 'Report key presence only. Configure the key in the PC App.',
     inputSchemaJson: JSON.stringify(object({})), outputSchemaJson: JSON.stringify(object({ search1apiConfigured: { type: 'boolean' } }, ['search1apiConfigured'])),
-    effect: 'read', supportsCancel: false, retryPolicy: 'none',
+    effect: 'read', supportsCancel: false as const, retryPolicy: 'none' as const,
   },
 ];
 /** The schema bounds fields; the provider owns valid engine and time-filter combinations. */

@@ -32,7 +32,7 @@ function harness(host: SearchKeyStore) {
   return { ...provider, integration, completed, send, result };
 }
 function call(callId: string, operation: string, input: unknown, consumerRef = 'actual-owner'): NimiIntegrationProviderCall {
-  return { callId, targetRef: 'pc-search', operation, inputJson: JSON.stringify(input), consumerRef, consumerDisplayName: 'Same display name' };
+  return { callId, targetRef: 'pc-search', operation, inputJson: JSON.stringify(input), consumerRef, consumerDisplayName: 'Same display name', inputAssets: [] };
 }
 
 it('runs one allowed engine query with the private key and returns only search results', async () => {

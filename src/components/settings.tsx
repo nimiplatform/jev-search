@@ -1,7 +1,9 @@
+import { requireNimiRuntime } from '@nimiplatform/app-shell';
 import { KeyRoundIcon } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { describeFailure } from '@/lib/failure';
+import { useNimiShell } from '@/lib/nimi-shell-context';
 import { useSearchTransport } from '@/lib/transport-context';
 
 type KeyStatus = 'checking' | 'configured' | 'missing' | 'unavailable';
@@ -26,8 +28,41 @@ type SettingsProps = {
 };
 
 export function SettingsButton({ disabled, open, onOpenChange, onSaved }: SettingsProps) {
+  const { snapshot, lifecycle } = useNimiShell();
+  const connected = snapshot.runtime.status === 'connected' && !lifecycle.revoked && !snapshot.pendingRevocation;
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const checking = useRef(false);
+  const isControlled = open !== undefined;
+  const rawOpen = isControlled ? open : uncontrolledOpen;
+  const effectiveOpen = Boolean(rawOpen && connected);
+
+  const setOpenState = (next: boolean) => {
+    if (!isControlled) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      setOpenState(false);
+      return;
+    }
+    if (connected) {
+      setOpenState(true);
+      return;
+    }
+    if (checking.current) return;
+    checking.current = true;
+    void requireNimiRuntime({ feature: 'Search settings', action: 'storage' })
+      .then((guard) => {
+        if (guard.ok) setOpenState(true);
+      })
+      .finally(() => {
+        checking.current = false;
+      });
+  };
+
   return (
-    <Popover.Root onOpenChange={onOpenChange} open={open}>
+    <Popover.Root onOpenChange={handleOpenChange} open={effectiveOpen}>
       <Popover.Trigger asChild>
         <button
           aria-label="Search settings"
