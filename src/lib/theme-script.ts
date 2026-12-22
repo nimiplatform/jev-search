@@ -1,7 +1,7 @@
 export const THEME_SURFACE = { light: '#fffafd', dark: '#191619' } as const;
 
 /**
- * Runs before the page paints (vite.config.ts inlines it into index.html).
+ * Runs synchronously in the document head before the page paints.
  * Keeps the preference on <html> even when storage is blocked.
  */
 export const themeScript = `(() => {

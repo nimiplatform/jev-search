@@ -1,8 +1,25 @@
 import { runInNewContext } from 'node:vm';
+import { build } from 'vite';
 import { describe, expect, it, vi } from 'vitest';
 import { THEME_SURFACE, paintThemeColor, themeScript } from '@/components/theme-toggle';
 
 describe('theme before first paint', () => {
+  it('ships the tested script as a blocking same-origin asset for Hosted Web', async () => {
+    const bundle = await build({
+      configFile: 'vite.web.config.ts',
+      mode: 'web-release',
+      build: { write: false },
+      logLevel: 'silent',
+    });
+    if (Array.isArray(bundle) || !('output' in bundle)) throw new Error('Expected a single Web bundle');
+    const index = bundle.output.find((file) => file.fileName === 'index.html');
+    if (index?.type !== 'asset') throw new Error('Missing Web entry');
+    const head = index.source.toString().split('</head>')[0];
+    const script = bundle.output.find((file) => file.type === 'asset' && file.source.toString() === themeScript);
+    expect(script?.fileName).toMatch(/^_releases\//);
+    expect(head).toContain(`<script src="/${script?.fileName}"></script>`);
+  });
+
   it.each([
     { stored: null, systemDark: true, dark: true, preference: undefined },
     { stored: null, systemDark: false, dark: false, preference: undefined },

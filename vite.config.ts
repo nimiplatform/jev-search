@@ -9,9 +9,21 @@ import { themeScript } from './src/lib/theme-script';
 
 /** Sets the colour scheme before the first paint, from the same script the tests run. */
 function themeBeforePaint(): Plugin {
+  let hostedScript: string | undefined;
   return {
     name: 'jev-search:theme-before-paint',
-    transformIndexHtml: () => [{ tag: 'script', children: themeScript, injectTo: 'head' }],
+    configResolved(config) {
+      // Hosted Web permits same-origin scripts and blocks inline execution.
+      if (config.mode === 'web-release') hostedScript = `${config.build.assetsDir}/theme.js`;
+    },
+    buildStart() {
+      if (hostedScript) this.emitFile({ type: 'asset', fileName: hostedScript, source: themeScript });
+    },
+    transformIndexHtml: () => [
+      hostedScript
+        ? { tag: 'script', attrs: { src: `/${hostedScript}` }, injectTo: 'head' }
+        : { tag: 'script', children: themeScript, injectTo: 'head' },
+    ],
   };
 }
 
