@@ -26,13 +26,15 @@ function signedOutSnapshot(reason?: 'signed-out' | 'manual-disconnect'): NimiApp
     busy: 'none',
     issue: null,
     pendingRevocation: false,
+    revoked: false,
+    view: null,
     webView: null,
   };
 }
 
-describe('shell session lifecycle (0.27 retained/reason)', () => {
+describe('shell session lifecycle', () => {
   it('starts cleanly in guest mode and preserves guest drafts on initial connection', () => {
-    const guest = createInitialShellSessionState(signedOutSnapshot(), null);
+    const guest = createInitialShellSessionState(signedOutSnapshot());
     expect(guest).toMatchObject({
       scope: null,
       viewKey: null,
@@ -213,6 +215,17 @@ describe('shell session lifecycle (0.27 retained/reason)', () => {
     });
   });
 
+  it('honors revocation on late mount and signed-out events until the snapshot clears', () => {
+    const snapshot = { ...signedOutSnapshot('signed-out'), revoked: true };
+    const state = createInitialShellSessionState(snapshot);
+    expect(state.revoked).toBe(true);
+    expect(applySnapshotChange(state, snapshot).revoked).toBe(true);
+    expect(applyScopeChange(state, {
+      scope: null, viewKey: null, reason: 'signed-out', retained: false,
+    }, { snapshot }).revoked).toBe(true);
+    expect(applySnapshotChange(state, signedOutSnapshot()).revoked).toBe(false);
+  });
+
   it('detects revoked state from initial snapshot with revocation reason code', () => {
     const state = createInitialShellSessionState({
       identity: { status: 'signed-in', user: null, viewKey: 'id-1', signal: new AbortController().signal },
@@ -220,6 +233,8 @@ describe('shell session lifecycle (0.27 retained/reason)', () => {
       busy: 'none',
       issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
       pendingRevocation: false,
+      revoked: true,
+      view: null,
       webView: null,
     });
     expect(state).toMatchObject({

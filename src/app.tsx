@@ -30,11 +30,11 @@ function SearchWorkspace({ createTransport }: ShellProps) {
   const identityKey = snapshot.identity.status === 'signed-in' ? snapshot.identity.viewKey : null;
   const identitySignal = snapshot.identity.status === 'signed-in' ? snapshot.identity.signal : null;
   const transport = useMemo(() => {
-    if (!session || !identityKey || !identitySignal || lifecycle.revoked || snapshot.pendingRevocation) {
+    if (!session || !identityKey || !identitySignal || lifecycle.revoked || snapshot.revoked) {
       return null;
     }
     return createTransport(createSearchScopeResolver(session, identityKey, identitySignal));
-  }, [session, identityKey, identitySignal, lifecycle.revoked, snapshot.pendingRevocation, createTransport]);
+  }, [session, identityKey, identitySignal, lifecycle.revoked, snapshot.revoked, createTransport]);
 
   if (!router) return null;
   return (
@@ -46,7 +46,7 @@ function SearchWorkspace({ createTransport }: ShellProps) {
 
 function SearchAccess(props: ShellProps) {
   const { snapshot, lifecycle } = useNimiShell();
-  if (lifecycle.revoked || snapshot.pendingRevocation) return null;
+  if (lifecycle.revoked || snapshot.revoked) return null;
   return <SearchWorkspace key={lifecycle.workspaceEpoch} {...props} />;
 }
 

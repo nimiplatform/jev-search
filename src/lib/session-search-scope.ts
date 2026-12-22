@@ -14,8 +14,8 @@ export function createSearchScopeResolver(session: NimiAppSession, identityKey: 
         settled = true; unsubscribe(); signal.removeEventListener('abort', abort);
         const state = session.getSnapshot();
         if (error) reject(error);
-        else if (!state.pendingRevocation && state.runtime.status === 'connected' && !state.runtime.scope.signal.aborted) {
-          resolve({ integration: state.runtime.scope.client.integration, ai: state.runtime.scope.client.ai, signal: state.runtime.scope.signal });
+        else if (!state.revoked && state.view?.scope && !state.view.scope.signal.aborted) {
+          resolve({ integration: state.view.scope.client.integration, ai: state.view.scope.client.ai, signal: state.view.scope.signal });
         } else {
           reject(Object.assign(new Error(state.issue?.message || 'Connect your PC in Nimi before searching.'), { reasonCode: state.issue?.reasonCode || 'SEARCH_RUNTIME_UNAVAILABLE' }));
         }
@@ -23,20 +23,21 @@ export function createSearchScopeResolver(session: NimiAppSession, identityKey: 
       const abort = () => finish(signal.reason);
       const inspect = (connectReturned = false) => {
         const state = session.getSnapshot();
-        if (state.pendingRevocation) {
-          finish(Object.assign(new Error(state.issue?.message || 'Reconnect Jev Search in Nimi before searching.'), { reasonCode: state.issue?.reasonCode || 'RUNTIME_CLIENT_SOURCE_PAUSED' }));
+        if (state.revoked) {
+          finish(Object.assign(new Error(state.issue?.message || 'Reconnect Jev Search in Nimi before searching.'), { reasonCode: state.issue?.reasonCode || 'SEARCH_RUNTIME_UNAVAILABLE' }));
         } else if (state.identity.status !== 'signed-in' || state.identity.viewKey !== identityKey) {
           finish(new DOMException('The signed-in account changed.', 'AbortError'));
-        } else if (state.runtime.status === 'connected') finish();
+        } else if (state.view?.scope) finish();
         else if (state.runtime.status === 'unavailable' || (connectReturned && state.runtime.status === 'disconnected')) {
           finish(Object.assign(new Error(state.issue?.message || 'Connect your PC in Nimi before searching.'), { reasonCode: state.issue?.reasonCode || 'SEARCH_RUNTIME_UNAVAILABLE' }));
         }
       };
       unsubscribe = session.subscribe(() => inspect());
       signal.addEventListener('abort', abort, { once: true });
+      inspect();
+      if (settled) return;
       // A pending connectRuntime can return before its connection completes.
       void session.connectRuntime().then(() => inspect(true), finish);
-      inspect();
     });
   };
 }

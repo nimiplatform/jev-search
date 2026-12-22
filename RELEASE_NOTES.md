@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.1.4
+
+- Search checks the current session when you return. An expired session can no longer authorize new searches.
+
 ## 0.1.3
 
 - Syncs upstream Jev Search through `fbaf036`: selects per-engine literal query spans through Nimi `text.decide`, queries Hacker News, Reddit and GitHub directly through their dedicated engines without Google site lanes, and updates Search1API links to `s1.dev`.

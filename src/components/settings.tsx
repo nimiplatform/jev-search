@@ -29,7 +29,7 @@ type SettingsProps = {
 
 export function SettingsButton({ disabled, open, onOpenChange, onSaved }: SettingsProps) {
   const { snapshot, lifecycle } = useNimiShell();
-  const connected = snapshot.runtime.status === 'connected' && !lifecycle.revoked && !snapshot.pendingRevocation;
+  const connected = Boolean(snapshot.view?.scope) && !lifecycle.revoked;
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const checking = useRef(false);
   const isControlled = open !== undefined;

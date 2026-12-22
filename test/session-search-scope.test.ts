@@ -9,7 +9,7 @@ function session() {
   const identity = new AbortController(); const runtime = new AbortController();
   const client = { integration: {} } as NimiAppRuntimeClient;
   let snapshot: NimiAppSessionSnapshot = { identity: { status: 'signed-in', user: null, viewKey: 'account-1', signal: identity.signal },
-    runtime: { status: 'connecting' }, busy: 'none', issue: null, pendingRevocation: false, webView: null };
+    runtime: { status: 'connecting' }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, view: null, webView: null };
   const listeners = new Set<() => void>();
   const port = { getSnapshot: () => snapshot, subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     connectRuntime: vi.fn(async () => {}) } as unknown as NimiAppSession;
@@ -21,7 +21,8 @@ it('joins an already pending technical connection even when connectRuntime retur
   const result = s.resolve().then(scope => { ready(); return scope; });
   await Promise.resolve(); await Promise.resolve();
   expect(ready).not.toHaveBeenCalled();
-  s.publish({ runtime: { status: 'connected', scope: { features, client: s.client, signal: s.runtime.signal, viewKey: 'runtime-1' } } });
+  const scope = { features, client: s.client, signal: s.runtime.signal, viewKey: 'runtime-1' };
+  s.publish({ runtime: { status: 'connected', scope }, view: { viewKey: 'web-1', scope } });
   expect(await result).toEqual({ integration: s.client.integration, ai: s.client.ai, signal: s.runtime.signal });
   expect(s.listeners.size).toBe(0);
 });
@@ -42,7 +43,14 @@ it('removes the pending observer when the user stops before the PC connects', as
 });
 it('rejects immediately when the session is pending revocation', async () => {
   const s = session();
-  s.publish({ pendingRevocation: true, issue: { area: 'runtime', message: 'Source paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } });
+  s.publish({ revoked: true, pendingRevocation: true, issue: { area: 'runtime', message: 'Source paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } });
   await expect(s.resolve()).rejects.toMatchObject({ reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' });
+  expect(s.listeners.size).toBe(0);
+});
+it('does not start a new connection on late revocation without diagnostics', async () => {
+  const s = session();
+  s.publish({ revoked: true });
+  await expect(s.resolve()).rejects.toMatchObject({ reasonCode: 'SEARCH_RUNTIME_UNAVAILABLE' });
+  expect(s.port.connectRuntime).not.toHaveBeenCalled();
   expect(s.listeners.size).toBe(0);
 });

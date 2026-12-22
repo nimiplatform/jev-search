@@ -21,6 +21,8 @@ const INITIAL_SNAPSHOT: NimiAppSessionSnapshot = Object.freeze({
   busy: 'none' as const,
   issue: null,
   pendingRevocation: false,
+  revoked: false,
+  view: null,
   webView: null,
 });
 
@@ -45,7 +47,7 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
   const [lifecycle, setLifecycle] = useState<ShellSessionState>(() => {
     const existing = getNimiShell();
     return existing?.ready
-      ? createInitialShellSessionState(existing.snapshot, existing.scope)
+      ? createInitialShellSessionState(existing.snapshot)
       : createInitialShellSessionState();
   });
 
