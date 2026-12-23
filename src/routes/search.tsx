@@ -17,7 +17,7 @@ import { sourceProgress, type SourceProgress } from '@/lib/progress';
 import { clusterInOrder, type SortMode } from '@/lib/rank';
 import { isSourceId, isWindowId, type SourceId, type WindowId } from '@/lib/sources';
 import { useAsk } from '@/lib/use-ask';
-import { APP_TITLE, useDocumentTitle } from '@/lib/use-document-title';
+import { useDocumentTitle } from '@/lib/use-document-title';
 import { useStableOrder } from '@/lib/use-stable-order';
 
 interface SearchParams {
@@ -76,7 +76,7 @@ function SearchPage() {
   const navigate = useNavigate({ from: '/search' });
   const explicitSources = parseSources(params.s);
   const { state, stop, searchAgain } = useAsk({ q: params.q, w: params.w, s: explicitSources });
-  useDocumentTitle(params.q.trim() ? `${params.q} · Jev Search` : APP_TITLE);
+  useDocumentTitle('Search results · Jev Search');
 
   const transport = useSearchTransport();
   const [settingsOpen, setSettingsOpen] = useState(false);

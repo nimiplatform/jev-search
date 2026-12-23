@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.1.5
+
+- Search terms stay out of browser URLs and page titles. Back and Forward still work while you search. After a reload, sign-out or account switch, they can no longer reopen or rerun earlier searches.
+
 ## 0.1.4
 
 - Search checks the current session when you return. An expired session can no longer authorize new searches.

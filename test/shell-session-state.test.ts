@@ -33,6 +33,21 @@ function signedOutSnapshot(reason?: 'signed-out' | 'manual-disconnect'): NimiApp
 }
 
 describe('shell session lifecycle', () => {
+  it('retains guest input at first sign-in but clears account input even before a PC view exists', () => {
+    const guest = createInitialShellSessionState(signedOutSnapshot());
+    const pending = (viewKey: string): NimiAppSessionSnapshot => ({
+      ...signedOutSnapshot(),
+      identity: { status: 'signed-in', viewKey, user: null, signal: new AbortController().signal },
+      runtime: { status: 'connecting' },
+    });
+    const first = applySnapshotChange(guest, pending('account-a'));
+    expect(first.workspaceEpoch).toBe(guest.workspaceEpoch);
+    const afterSignOut = applySnapshotChange(first, signedOutSnapshot());
+    expect(afterSignOut.workspaceEpoch).toBe(first.workspaceEpoch + 1);
+    expect(applySnapshotChange(afterSignOut, signedOutSnapshot()).workspaceEpoch).toBe(afterSignOut.workspaceEpoch);
+    expect(applySnapshotChange(first, pending('account-b')).workspaceEpoch).toBe(first.workspaceEpoch + 1);
+  });
+
   it('starts cleanly in guest mode and preserves guest drafts on initial connection', () => {
     const guest = createInitialShellSessionState(signedOutSnapshot());
     expect(guest).toMatchObject({

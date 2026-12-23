@@ -1,9 +1,10 @@
-import { createHashHistory, RouterProvider } from '@tanstack/react-router';
+import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { SearchTransport } from './lib/host-transport';
 import { NimiShellProvider, useNimiShell } from './lib/nimi-shell-context';
 import type { SearchScopeResolver } from './lib/remote-search-transport';
+import { createSearchHistory } from './lib/search-history';
 import { createSearchScopeResolver } from './lib/session-search-scope';
 import { SearchTransportContext } from './lib/transport-context';
 import { getRouter } from './router';
@@ -17,14 +18,9 @@ function SearchWorkspace({ createTransport }: ShellProps) {
   const [router, setRouter] = useState<ReturnType<typeof getRouter> | null>(null);
 
   useEffect(() => {
-    const history = createHashHistory();
-    // Search history belongs to this admitted view and is never replayed on a new login.
-    history.replace('/');
-    setRouter(getRouter({ history }));
-    return () => {
-      history.replace('/');
-      history.destroy();
-    };
+    const { history, dispose } = createSearchHistory();
+    setRouter(getRouter(history));
+    return dispose;
   }, []);
 
   const identityKey = snapshot.identity.status === 'signed-in' ? snapshot.identity.viewKey : null;

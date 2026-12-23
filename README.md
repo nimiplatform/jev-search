@@ -67,7 +67,7 @@ Events carry a `taskId` and include `intent`, `found` and `lane` events, then ex
 | `src/lib/rank.ts`, `merge.ts` | Ordering, grouping and URL deduplication |
 | `src/lib/search-protocol.ts`, `host-transport.ts`, `shell-transport.ts` | Commands, task events and the page's transport to the host over the Kit bridge |
 | `src/lib/ask-session.ts`, `use-ask.ts` | One search task at a time on the page, isolated by task id |
-| `src/app.tsx`, `src/main.tsx` | Mounting the page; the entry wires the App Shell transport and hash history |
+| `src/app.tsx`, `src/main.tsx` | Mounting the page with the App Shell transport and workspace-scoped search history |
 | `nimi.app.yaml`, `.nimi/config/build-profile.yaml` | Nimi App declaration and the `electron-pnpm` build profile |
 | `scripts/` | Host bundling and production packaging |
 | `test/` | Provider-independent regression tests |

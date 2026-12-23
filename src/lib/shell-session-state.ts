@@ -12,6 +12,8 @@ export interface ShellScopeChangeDetail {
 }
 
 export interface ShellSessionState {
+  /** A signed-in user can start a search while the PC view is still being prepared. */
+  readonly identityKey: string | null;
   readonly scope: NimiAppScope | null;
   readonly viewKey: string | null;
   readonly retained: boolean;
@@ -31,6 +33,7 @@ export function createInitialShellSessionState(
   const view = revoked ? null : snapshot?.view;
   const resolvedViewKey = view?.viewKey ?? null;
   return {
+    identityKey: !revoked && snapshot?.identity.status === 'signed-in' ? snapshot.identity.viewKey : null,
     scope: view?.scope ?? null,
     viewKey: resolvedViewKey,
     retained: view?.scope === null,
@@ -49,9 +52,13 @@ export function applyScopeChange(
 ): ShellSessionState {
   if (options?.snapshot?.revoked) return applyRevokedEvent(state, options.snapshot.issue?.reasonCode);
   if (detail.reason === 'connected') {
+    const identity = options?.snapshot?.identity;
+    const identityKey = identity?.status === 'signed-in' ? identity.viewKey : state.identityKey;
+    const accountChanged = state.identityKey !== null && identityKey !== state.identityKey;
     const nextViewKey = detail.viewKey;
     const viewChanged = state.activeViewKey !== null && nextViewKey !== state.activeViewKey;
     return {
+      identityKey,
       scope: detail.scope,
       viewKey: nextViewKey,
       retained: detail.retained,
@@ -59,7 +66,7 @@ export function applyScopeChange(
       revoked: false,
       revokedReasonCode: null,
       activeViewKey: nextViewKey,
-      workspaceEpoch: viewChanged ? state.workspaceEpoch + 1 : state.workspaceEpoch,
+      workspaceEpoch: accountChanged || viewChanged ? state.workspaceEpoch + 1 : state.workspaceEpoch,
     };
   }
 
@@ -91,8 +98,9 @@ export function applyScopeChange(
   }
 
   if (detail.reason === 'signed-out') {
-    const shouldPurge = state.activeViewKey !== null || state.scope !== null || state.revoked;
+    const shouldPurge = state.identityKey !== null || state.activeViewKey !== null || state.scope !== null || state.revoked;
     return {
+      identityKey: null,
       scope: null,
       viewKey: null,
       retained: false,
@@ -107,6 +115,7 @@ export function applyScopeChange(
   if (detail.reason === 'revoked') {
     const shouldPurge = state.activeViewKey !== null || state.scope !== null || !state.revoked;
     return {
+      identityKey: null,
       scope: null,
       viewKey: null,
       retained: false,
@@ -141,6 +150,7 @@ export function applyScopeChange(
   const shouldPurge = state.activeViewKey !== null || state.scope !== null;
   const clearingRevocation = detail.reason === 'manual-disconnect';
   return {
+    identityKey: state.identityKey,
     scope: null,
     viewKey: null,
     retained: false,
@@ -153,8 +163,9 @@ export function applyScopeChange(
 }
 
 export function applyRevokedEvent(state: ShellSessionState, reasonCode?: string): ShellSessionState {
-  const shouldPurge = state.activeViewKey !== null || state.scope !== null;
+  const shouldPurge = state.identityKey !== null || state.activeViewKey !== null || state.scope !== null;
   return {
+    identityKey: null,
     scope: null,
     viewKey: null,
     retained: false,
@@ -169,19 +180,15 @@ export function applyRevokedEvent(state: ShellSessionState, reasonCode?: string)
 export function applySnapshotChange(state: ShellSessionState, snapshot: NimiAppSessionSnapshot): ShellSessionState {
   if (snapshot.revoked) return applyRevokedEvent(state, snapshot.issue?.reasonCode);
   if (snapshot.identity.status === 'signed-out') {
-    const shouldPurge = state.activeViewKey !== null || state.scope !== null || state.revoked;
-    if (!shouldPurge && state.lastReason === 'signed-out' && !state.retained && state.viewKey === null) {
-      return state;
-    }
+    return applyScopeChange(state, { reason: 'signed-out', scope: null, viewKey: null, retained: false });
+  }
+
+  const identityKey = snapshot.identity.status === 'signed-in' ? snapshot.identity.viewKey : null;
+  if (state.identityKey !== null && state.identityKey !== identityKey) {
     return {
-      scope: null,
-      viewKey: null,
-      retained: false,
-      lastReason: 'signed-out',
-      revoked: false,
-      revokedReasonCode: null,
-      activeViewKey: null,
-      workspaceEpoch: shouldPurge ? state.workspaceEpoch + 1 : state.workspaceEpoch,
+      ...createInitialShellSessionState(snapshot),
+      lastReason: 'session-changed',
+      workspaceEpoch: state.workspaceEpoch + 1,
     };
   }
 
@@ -190,7 +197,8 @@ export function applySnapshotChange(state: ShellSessionState, snapshot: NimiAppS
     const retained = nextScope === null;
     const viewChanged = state.activeViewKey !== null && nextViewKey !== state.activeViewKey;
     if (
-      state.scope === nextScope
+      state.identityKey === identityKey
+      && state.scope === nextScope
       && state.viewKey === nextViewKey
       && state.activeViewKey === nextViewKey
       && !state.revoked
@@ -199,6 +207,7 @@ export function applySnapshotChange(state: ShellSessionState, snapshot: NimiAppS
       return state;
     }
     return {
+      identityKey,
       scope: nextScope,
       viewKey: nextViewKey,
       retained,
@@ -210,5 +219,5 @@ export function applySnapshotChange(state: ShellSessionState, snapshot: NimiAppS
     };
   }
 
-  return state;
+  return state.identityKey === identityKey ? state : { ...state, identityKey };
 }
