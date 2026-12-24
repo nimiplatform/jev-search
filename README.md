@@ -1,3 +1,9 @@
+> **Independent Nimi adaptation** of [superagents-lab/jev-search](https://github.com/superagents-lab/jev-search)
+>
+> Nimi maintains this unofficial fork. No upstream endorsement is implied. [Report issues with this version to Nimi](https://github.com/nimiplatform/jev-search/issues).
+>
+> Upstream maintainers are welcome to take over the integration. We honor requests to remove it even when the license allows continued use. [Adaptation policy](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 # Jev Search
 
 [![Jev Search homepage](public/og-home.png)](https://jev.s1.dev)
@@ -85,7 +91,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines and [SECURITY.
 
 ## Support
 
-If the App does not start or cannot reach Nimi, restart it from Nimi Home. A failed search or judgment shows its reason and code on the search page, and the search settings say why a key could not be saved. Report problems through this repository's issue tracker with the App version, the Nimi Home version and that code; leave out API keys and any search text you do not want to share. Follow [SECURITY.md](SECURITY.md) for vulnerabilities.
+If the App does not start or cannot reach Nimi, restart it from Nimi Home. A failed search or judgment shows its reason and code on the search page, and the search settings say why a key could not be saved. Report problems through [Nimi Issues](https://github.com/nimiplatform/jev-search/issues) with the App version, the Nimi Home version and that code; leave out API keys and any search text you do not want to share. Follow [SECURITY.md](SECURITY.md) for vulnerabilities.
 
 ## License and attribution
 
